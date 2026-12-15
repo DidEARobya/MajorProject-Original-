@@ -7,7 +7,6 @@ using System.Runtime.CompilerServices;
 using System.Xml.Linq;
 using Unity.Mathematics;
 using Unity.VisualScripting;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -463,59 +462,6 @@ public class Region
     {
         return tiles.Contains(tile);
     }
-    public int GetItemDictSize()
-    {
-        return _itemsInRegion.Count;
-    }
-    public bool ContainsUnstoredItem(ItemData type = null)
-    {
-        if(_itemsInRegion.Count == 0)
-        {
-            return false;
-        }
-
-        if(type != null)
-        {
-            if(_itemsInRegion.ContainsKey(type) == false)
-            {
-                return false;
-            }
-        }
-
-        foreach(Tile tile in tiles)
-        {
-            if(type == null)
-            {
-                if (tile.inventory.item != null && tile.inventory.isQueried == false && tile.inventory.isStored == false)
-                {
-                    return true;
-                }
-            }
-            else
-            {
-                if (tile.inventory.item == type && tile.inventory.isQueried == false && tile.inventory.isStored == false)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-    public bool ContainsTask(TaskType type)
-    {
-        foreach (Tile tile in searchTiles)
-        {
-            if(tile.task == null || tile.task.taskType != type || tile.task.worker != null)
-            {
-                continue;
-            }
-
-            return true;
-        }
-
-        return false;
-    }
     public Task GetClosestTask(TaskType type, Tile start)
     {
         HashSet<Tile> toCheck = new HashSet<Tile>(tiles);
@@ -558,23 +504,5 @@ public class Region
         y = (hash >> 5) & 0xFFF;
         direction = (hash >> 4) & 0x1;
         length = hash & 0xF;
-    }
-
-    public bool ContainsValidStorage(ItemData type, int amount)
-    {
-        foreach(Tile tile in tiles)
-        {
-            if(tile.inventory.isStored == false)
-            {
-                continue;
-            }
-
-            if (tile.inventory.CanBeStored(type, amount) > 0)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

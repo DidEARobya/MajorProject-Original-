@@ -1,170 +1,139 @@
 using Priority_Queue;
-using System.Collections;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Threading;
-using System.Linq;
 using UnityEngine;
-using Unity.VisualScripting;
 
 public class Path_AStar
 {
-    Queue<INodeData> path = new Queue<INodeData>();
+    Queue<Tile> path = new Queue<Tile>();
 
     public Tile destination;
-    bool isPlayer;
 
-    public Path_AStar()
+    public bool TilePathfind(Path_TileGraph graph, Tile start, Tile end, bool acceptNeighbours)
     {
+        int startIndex = graph.GetIndex(start.x, start.y);
+        int endIndex = graph.GetIndex(end.x, end.y);
 
-    }
-    public bool TilePathfind(Tile start, Tile end, bool _isPlayer, bool acceptNeighbours)
-    {
-        if (start == null || end == null)
-        {
-            return false;
-        }
+        // Search state is kept per path so the graph can be shared
+        float[] gCosts = new float[graph.TileCount];
+        int[] cameFrom = new int[graph.TileCount];
+        bool[] isClosed = new bool[graph.TileCount];
+        List<int> neighbours = new List<int>(8);
 
-        isPlayer = _isPlayer;
-
-        WorldGrid world = GameManager.GetWorldGrid();
-
-        if (world.pathGraph == null)
-        {
-            world.pathGraph = new Path_TileGraph(world);
-        }
-
-        Node startNode = start.pathNode;
-        Node endNode = end.pathNode;
-
-        HashSet<Node> closedSet = new HashSet<Node>();
-
-        SimplePriorityQueue<Node> openSet = new SimplePriorityQueue<Node>();
-        openSet.Enqueue(startNode, 0);
+        SimplePriorityQueue<int> openSet = new SimplePriorityQueue<int>();
+        openSet.Enqueue(startIndex, 0);
 
         while (openSet.Count > 0)
         {
-            Node current = openSet.Dequeue();
-            closedSet.Add(current);
+            int current = openSet.Dequeue();
+            isClosed[current] = true;
 
-            if(acceptNeighbours == false)
+            if (IsDestination(graph, current, endIndex, acceptNeighbours) == true)
             {
-                if (current.data.GetTile() == end)
-                {
-                    path = RetraceTilePath(startNode, current);
-                    return true;
-                }
-            }
-            else
-            {
-                if (current.data.GetTile().IsNeighbour(end) == true)
-                {
-                    path = RetraceTilePath(startNode, current);
-                    return true;
-                }
+                RetraceTilePath(graph, startIndex, current, cameFrom);
+                return true;
             }
 
-            foreach (Node neighbour in current.neighbours)
+            graph.GetNeighbours(current, neighbours);
+
+            foreach (int neighbour in neighbours)
             {
-                if (closedSet.Contains(neighbour) == true)
+                if (isClosed[neighbour] == true)
                 {
                     continue;
                 }
 
-                float tentativeGScore = current.gCost + DistanceBetween(current, neighbour);
+                float tentativeGScore = gCosts[current] + DistanceBetween(graph, current, neighbour);
+                bool isOpen = openSet.Contains(neighbour);
 
-                if (tentativeGScore < neighbour.gCost || openSet.Contains(neighbour) == false)
+                if (isOpen == true && tentativeGScore >= gCosts[neighbour])
                 {
-                    neighbour.gCost = tentativeGScore;
-                    neighbour.hCost = DistanceBetween(neighbour, endNode);
-                    neighbour.cameFrom = current;
+                    continue;
+                }
 
-                    if (openSet.Contains(neighbour) == false)
-                    {
-                        openSet.Enqueue(neighbour, neighbour.fCost);
-                    }
-                    else
-                    {
-                        openSet.UpdatePriority(neighbour, neighbour.fCost);
-                    }
+                gCosts[neighbour] = tentativeGScore;
+                cameFrom[neighbour] = current;
+
+                float fCost = tentativeGScore + DistanceBetween(graph, neighbour, endIndex);
+
+                if (isOpen == true)
+                {
+                    openSet.UpdatePriority(neighbour, fCost);
+                }
+                else
+                {
+                    openSet.Enqueue(neighbour, fCost);
                 }
             }
         }
 
         return false;
     }
-    public bool IsRegionPathable(Region start, Region end, Tile target, bool _isPlayer)
+    public bool IsRegionPathable(RegionGraph regions, Tile start, Tile end)
     {
-        if (start == null || (end == null && target == null))
+        HashSet<RegionNode> endNodes = new HashSet<RegionNode>(regions.GetEntryNodes(end));
+
+        if (endNodes.Count == 0)
         {
             return false;
         }
 
-        isPlayer = _isPlayer;
-
-        HashSet<Region> closedSet = new HashSet<Region>();
-
-        SimplePriorityQueue<Region> openSet = new SimplePriorityQueue<Region>();
-        openSet.Enqueue(start, 0);
+        List<RegionNode> startNodes = regions.GetEntryNodes(start);
+        Queue<RegionNode> openSet = new Queue<RegionNode>(startNodes);
+        HashSet<RegionNode> beenChecked = new HashSet<RegionNode>(startNodes);
 
         while (openSet.Count > 0)
         {
-            Region current = openSet.Dequeue();
-            closedSet.Add(current);
+            RegionNode current = openSet.Dequeue();
 
-            if (current == end || current.searchTiles.Contains(target))
+            if (endNodes.Contains(current) == true)
             {
                 return true;
             }
 
-            foreach (Region neighbour in current.GetNeighbours())
+            foreach (RegionNode neighbour in current.Neighbours)
             {
-                if (closedSet.Contains(neighbour) == true)
+                if (beenChecked.Add(neighbour) == true)
                 {
-                    continue;
-                }
-
-                float tentativeGScore = 0;
-
-                if (tentativeGScore < neighbour.gCost || openSet.Contains(neighbour) == false)
-                {
-                    neighbour.gCost = tentativeGScore;
-                    neighbour.hCost = 0;
-
-                    if (openSet.Contains(neighbour) == false)
-                    {
-                        openSet.Enqueue(neighbour, neighbour.fCost);
-                    }
-                    else
-                    {
-                        openSet.UpdatePriority(neighbour, neighbour.fCost);
-                    }
+                    openSet.Enqueue(neighbour);
                 }
             }
         }
 
         return false;
     }
-    Queue<INodeData> RetraceTilePath(Node start, Node end)
+    bool IsDestination(Path_TileGraph graph, int current, int end, bool acceptNeighbours)
     {
-        destination = end.data.GetTile();
+        if (acceptNeighbours == false)
+        {
+            return current == end;
+        }
 
-        Queue<INodeData> totalPath = new Queue<INodeData>();
-        Node current = end;
+        int distX = Mathf.Abs(current / graph.Size - end / graph.Size);
+        int distY = Mathf.Abs(current % graph.Size - end % graph.Size);
+
+        return Mathf.Max(distX, distY) == 1;
+    }
+    void RetraceTilePath(Path_TileGraph graph, int start, int end, int[] cameFrom)
+    {
+        destination = graph.GetTile(end);
+
+        List<Tile> tiles = new List<Tile>();
+        int current = end;
 
         while (current != start)
         {
-            totalPath.Enqueue(current.data);
-            current = current.cameFrom;
+            tiles.Add(graph.GetTile(current));
+            current = cameFrom[current];
         }
 
-        return new Queue<INodeData>(totalPath.Reverse());
+        tiles.Reverse();
+        path = new Queue<Tile>(tiles);
     }
 
-    float DistanceBetween(Node start, Node goal)
+    float DistanceBetween(Path_TileGraph graph, int start, int goal)
     {
-        int distX = Mathf.Abs(start.x - goal.x);
-        int distY = Mathf.Abs(start.y - goal.y);
+        int distX = Mathf.Abs(start / graph.Size - goal / graph.Size);
+        int distY = Mathf.Abs(start % graph.Size - goal % graph.Size);
 
         float val = 0;
 
@@ -177,7 +146,7 @@ public class Path_AStar
             val += 14 * distX + 10 * (distY - distX);
         }
 
-        return val * goal.GetCost(isPlayer);
+        return val * graph.GetCost(goal);
     }
     public Tile DequeueNextTile()
     {
@@ -186,15 +155,10 @@ public class Path_AStar
             return null;
         }
 
-        return path.Dequeue().GetTile();
+        return path.Dequeue();
     }
     public int Length()
     {
-        if(path == null)
-        {
-            return 0;
-        }
-
         return path.Count;
     }
 }

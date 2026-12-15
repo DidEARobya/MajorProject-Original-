@@ -7,7 +7,6 @@ using UnityEngine;
 using UnityEngine.UI;
 using System.Runtime.Serialization;
 using Unity.VisualScripting.Antlr3.Runtime.Tree;
-using static UnityEditor.Experimental.AssetDatabaseExperimental.AssetDatabaseCounters;
 
 [JsonConverter(typeof(StringEnumConverter))]
 public enum TerrainType
@@ -54,7 +53,6 @@ public class Tile : InventoryOwner, INodeData
     Dictionary<Direction, Tile> neighbourDirections = new Dictionary<Direction, Tile>();
 
     public GameObject tileObj;
-    public Node pathNode;
 
     public TerrainType terrainType = TerrainType.GOOD_SOIL;
     public FloorType floorType = FloorType.NONE;
@@ -78,7 +76,25 @@ public class Tile : InventoryOwner, INodeData
 
     public Task task;
 
-    public bool isPendingTask = false;
+    private bool _IsPendingTask = false;
+
+    public bool isPendingTask
+    {
+        get
+        {
+            return _IsPendingTask;
+        }
+        set
+        {
+            if (_IsPendingTask == value)
+            {
+                return;
+            }
+
+            _IsPendingTask = value;
+            world.InvalidatePathCosts();
+        }
+    }
 
     public Zone zone = null;
     public GameObject zoneObj = null;
@@ -170,6 +186,7 @@ public class Tile : InventoryOwner, INodeData
         }
 
         floorType = floor;
+        world.InvalidatePathCosts();
 
         UpdateVisual();
     }
@@ -286,10 +303,6 @@ public class Tile : InventoryOwner, INodeData
     {
         return this;
     }
-    public void SetNode(Node node)
-    {
-        pathNode = node;
-    }
     public Accessibility IsAccessible()
     {
         if(accessibility == Accessibility.IMPASSABLE)
@@ -306,14 +319,14 @@ public class Tile : InventoryOwner, INodeData
     }
     public Tile GetNearestAvailableInventory(ItemData type, int amount)
     {
-        if(accessibility != Accessibility.IMPASSABLE && (inventory.item == null || inventory.CanBeStored(type, amount) != 0))
+        if(accessibility != Accessibility.IMPASSABLE && inventory.CanBeStored(type, amount) != 0)
         {
             return this;
         }
         
         foreach(Tile tile in neighbourTiles.Keys)
         {
-            if(tile.accessibility != Accessibility.IMPASSABLE && (tile.inventory.item == null || tile.inventory.CanBeStored(type, amount) != 0))
+            if(tile.accessibility != Accessibility.IMPASSABLE && tile.inventory.CanBeStored(type, amount) != 0)
             {
                 return tile;
             }
@@ -323,7 +336,7 @@ public class Tile : InventoryOwner, INodeData
         {
             foreach(Tile _tile in tile.neighbourTiles.Keys)
             {
-                if (_tile.accessibility != Accessibility.IMPASSABLE && (_tile.inventory.item == null || _tile.inventory.CanBeStored(type, amount) != 0))
+                if (_tile.accessibility != Accessibility.IMPASSABLE && _tile.inventory.CanBeStored(type, amount) != 0)
                 {
                     return _tile;
                 }

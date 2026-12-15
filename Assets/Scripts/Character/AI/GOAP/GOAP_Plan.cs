@@ -19,7 +19,8 @@ public class GOAP_Planner : IGoapPlanner
 
         foreach(GOAP_Goal goal in orderedGoals)
         {
-            GOAP_Node goalNode = new GOAP_Node(null, null, goal.desiredEffects, 0);
+            // Copied, as FindPath removes satisfied effects from the set
+            GOAP_Node goalNode = new GOAP_Node(null, null, new HashSet<GOAP_Belief>(goal.desiredEffects), 0);
 
             if(FindPath(goalNode, agent.actions))
             {

@@ -12,6 +12,7 @@ public class RegionManager
     private Dictionary<int, HashSet<Region>> _regionHashMap;
 
     private bool _hasGenerated = false;
+    private RegionGraph _Graph;
 
     public void Init(WorldGrid grid, int size)
     {
@@ -26,6 +27,25 @@ public class RegionManager
                 _clusters[x, y] = new Cluster(grid, x, y);
             }
         }
+    }
+    // Main thread only. Rebuilt after the regions change
+    public RegionGraph GetGraph()
+    {
+        if (_Graph != null)
+        {
+            return _Graph;
+        }
+
+        List<Region> regions = new List<Region>();
+
+        foreach (Cluster cluster in _clusters)
+        {
+            regions.AddRange(cluster.regions);
+        }
+
+        _Graph = new RegionGraph(regions, _clusterMapSize * clusterSize);
+
+        return _Graph;
     }
     public Region GetNeighbour(int hash, Region region)
     {
@@ -98,6 +118,8 @@ public class RegionManager
             return;
         }
 
+        _Graph = null;
+
         bool updateSurrounding = false;
 
         if(updatedTile != null)
@@ -165,6 +187,7 @@ public class RegionManager
             cluster.UpdateCluster();
         }
 
+        _Graph = null;
         _hasGenerated = true;
     }
 

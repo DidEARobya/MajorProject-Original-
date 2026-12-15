@@ -116,6 +116,7 @@ public class GameManager : MonoBehaviour
         ObjectManager.Update(Time.deltaTime);
         CharacterManager.Update(Time.deltaTime);
         TaskRequestHandler.Update();
+        ItemRequestHandler.Update();
         PathRequestHandler.Update();
     }
     public static WorldController GetWorldController()

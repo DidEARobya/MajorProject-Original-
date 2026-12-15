@@ -1,109 +1,86 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using static UnityEngine.RuleTile.TilingRuleOutput;
-using UnityEngine.UIElements;
-using System.Linq;
 
+// Read-only copy of tile costs and accessibility, safe to use on worker threads
 public class Path_TileGraph
 {
-    private Node[,] _nodes;
+    public readonly int Size;
+    public int TileCount => _Tiles.Length;
+
+    private readonly Tile[] _Tiles;
+    private readonly int[] _Costs;
+    private readonly bool[] _IsImpassable;
+
+    // Main thread only
     public Path_TileGraph(WorldGrid grid)
     {
-        _nodes = new Node[grid.mapSize, grid.mapSize];
+        Size = grid.mapSize;
 
-        for(int x = 0; x < grid.mapSize; x++)
+        _Tiles = new Tile[Size * Size];
+        _Costs = new int[Size * Size];
+        _IsImpassable = new bool[Size * Size];
+
+        for (int x = 0; x < Size; x++)
         {
-            for (int y = 0; y < grid.mapSize; y++)
+            for (int y = 0; y < Size; y++)
             {
-                _nodes[x, y] = new Node(grid.GetTile(x, y), x, y);
+                Tile tile = grid.GetTile(x, y);
+                int index = GetIndex(x, y);
+
+                _Tiles[index] = tile;
+                _Costs[index] = tile.GetCost(true);
+
+                // Read directly, IsAccessible() opens doors
+                _IsImpassable[index] = tile.accessibility == Accessibility.IMPASSABLE;
             }
         }
-
-        foreach (Node node in _nodes)
-        {
-            node.neighbours = GetNeighbourNodes(node).ToArray();
-        }
     }
-
-    public List<Node> GetNeighbourNodes(Node node)
+    public int GetIndex(int x, int y)
     {
-        List<Node> neighbours = new List<Node>();
+        return x * Size + y;
+    }
+    public Tile GetTile(int index)
+    {
+        return _Tiles[index];
+    }
+    public int GetCost(int index)
+    {
+        return _Costs[index];
+    }
+    public void GetNeighbours(int index, List<int> neighbours)
+    {
+        neighbours.Clear();
 
-        int length = _nodes.GetLength(0);
+        int currentX = index / Size;
+        int currentY = index % Size;
 
-        for(int x = -1; x <= 1;  x++)
+        for (int x = Mathf.Max(0, currentX - 1); x <= Mathf.Min(Size - 1, currentX + 1); x++)
         {
-            for (int y = -1; y <= 1; y++)
+            for (int y = Mathf.Max(0, currentY - 1); y <= Mathf.Min(Size - 1, currentY + 1); y++)
             {
-                if(x == 0 && y == 0)
+                int neighbour = GetIndex(x, y);
+
+                if (neighbour == index || _IsImpassable[neighbour] == true)
                 {
                     continue;
                 }
 
-                int checkX = node.x + x;
-                int checkY = node.y + y;
-
-                if(checkX >= 0 && checkX < length && checkY >= 0 && checkY < length)
+                if (IsClippingCorner(currentX, currentY, x, y) == true)
                 {
-                    if (_nodes[checkX, checkY].data.IsAccessible() != Accessibility.IMPASSABLE && isClippingCorner(node, _nodes[checkX, checkY]) == false)
-                    {
-                        neighbours.Add(_nodes[checkX, checkY]);
-                    }
+                    continue;
                 }
+
+                neighbours.Add(neighbour);
             }
         }
-
-        return neighbours;
     }
-    bool isClippingCorner(Node current, Node neighbour)
+    private bool IsClippingCorner(int currentX, int currentY, int neighbourX, int neighbourY)
     {
-        int dirX = current.x - neighbour.x;
-        int dirY = current.y - neighbour.y;
-
-        if(Mathf.Abs(dirX) + Mathf.Abs(dirY) == 2)
+        if (currentX == neighbourX || currentY == neighbourY)
         {
-            if(_nodes[current.x - dirX, current.y].data.IsAccessible() == Accessibility.IMPASSABLE)
-            {
-                return true;
-            }
-
-            if (_nodes[current.x, current.y - dirY].data.IsAccessible() == Accessibility.IMPASSABLE)
-            {
-                return true;
-            }
+            return false;
         }
 
-        return false;
-    }
-}
-public class Node
-{
-    public int x;
-    public int y;
-
-    public float gCost;
-    public float hCost;
-    public float fCost
-    {
-        get { return gCost + hCost; }
-    }
-
-    public Node cameFrom;
-
-    public INodeData data;
-    public Node[] neighbours;
-
-    public Node(INodeData _data, int _x, int _y)
-    {
-        data = _data;
-        x = _x;
-        y = _y;
-
-        data.SetNode(this);
-    }
-    public int GetCost(bool isPlayer)
-    {
-        return Mathf.FloorToInt(data.GetCost(isPlayer));
+        return _IsImpassable[GetIndex(neighbourX, currentY)] == true || _IsImpassable[GetIndex(currentX, neighbourY)] == true;
     }
 }

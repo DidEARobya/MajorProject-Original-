@@ -10,12 +10,29 @@ public class HaulTask : Task
     Action<Task> gatherCompleteCallback;
 
     bool isGathering = true;
-    bool pathRequested = false;
 
-    public HaulTask(Tile _tile, Action<Task> _taskCompleteCallback, Tile _storageTile, Action<Task> _gatherCompleteCallback, TaskType _type, bool _isFloor = false, float _taskTime = 1, RequirementTask _task = null) : base(_tile, _taskCompleteCallback, _type, _isFloor, _taskTime)
+    private readonly Task _ParentTask;
+    private int _ReservedItems;
+    private int _ReservedSpace;
+
+    public override Task ParentTask => _ParentTask;
+    protected override bool OccupiesTile => false;
+
+    public HaulTask(Tile _tile, Action<Task> _taskCompleteCallback, Tile _storageTile, Action<Task> _gatherCompleteCallback, int amount, RequirementTask parentTask = null) : base(_tile, _taskCompleteCallback, TaskType.HAULING, false)
     {
         storageTile = _storageTile;
         gatherCompleteCallback = _gatherCompleteCallback;
+        _ParentTask = parentTask;
+
+        _ReservedItems = amount;
+        tile.inventory.queriedAmount += amount;
+
+        // Job sites hold their own materials, only storage needs space reserved
+        if (parentTask == null)
+        {
+            _ReservedSpace = amount;
+            storageTile.inventory.toBeStored += amount;
+        }
     }
     public override void InitTask(CharacterController character)
     {
@@ -33,42 +50,40 @@ public class HaulTask : Task
 
         if (isGathering == true)
         {
-            tile.isPendingTask = false;
+            isGathering = false;
+            taskTime = 1;
 
-            if (gatherCompleteCallback != null)
-            {
-                if (pathRequested == false)
-                {
-                    PathRequestHandler.RequestPath(worker, storageTile, true);
-                    pathRequested = true;
-                }
+            ReleaseItems();
+            gatherCompleteCallback(this);
 
-                isGathering = false;
-                taskTime = 1;
-
-                gatherCompleteCallback(this);
-            }
+            PathRequestHandler.RequestPath(worker, storageTile, true);
+            return;
         }
-        else
-        {
-            storageTile.isPendingTask = false;
 
-            if (taskCompleteCallback != null)
-            {
-                taskCompleteCallback(this);
-            }
-
-            storageTile.task = null;
-        }
+        ReleaseSpace();
+        CompleteTask();
     }
+    // Hauls are created on demand, so they are always discarded instead of requeued
     public override void CancelTask(bool isCancelled, bool toIgnore = false)
     {
-        if (isCancelled == false)
+        ReleaseItems();
+        ReleaseSpace();
+
+        if (worker != null && isGathering == false && worker.inventory.item != null)
         {
-            storageTile.isPendingTask = false;
-            storageTile.task = null;
+            worker.DropInventory();
         }
 
-        base.CancelTask(isCancelled, toIgnore);
+        base.CancelTask(false);
+    }
+    private void ReleaseItems()
+    {
+        tile.inventory.queriedAmount = Mathf.Max(0, tile.inventory.queriedAmount - _ReservedItems);
+        _ReservedItems = 0;
+    }
+    private void ReleaseSpace()
+    {
+        storageTile.inventory.toBeStored = Mathf.Max(0, storageTile.inventory.toBeStored - _ReservedSpace);
+        _ReservedSpace = 0;
     }
 }
