@@ -8,6 +8,12 @@
             "IsDebug": false
         },
         {
+            "Id": "Designations",
+            "SortingLayer": "Zones",
+            "Order": 5,
+            "IsDebug": false
+        },
+        {
             "Id": "Regions",
             "SortingLayer": "Zones",
             "Order": 10,
