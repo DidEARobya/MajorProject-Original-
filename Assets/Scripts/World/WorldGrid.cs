@@ -16,7 +16,7 @@ public class WorldGrid
 
     public Vector2Int worldCentre;
 
-    public Path_TileGraph pathGraph;
+    private Path_TileGraph _PathGraph;
 
     public WorldGrid()
     {
@@ -91,9 +91,23 @@ public class WorldGrid
 
         return validTiles[UnityEngine.Random.Range(0, validTiles.Count)];
     }
+    // Main thread only. Rebuilt after tile costs or accessibility change
+    public Path_TileGraph GetPathGraph()
+    {
+        if (_PathGraph == null)
+        {
+            _PathGraph = new Path_TileGraph(this);
+        }
+
+        return _PathGraph;
+    }
+    public void InvalidatePathCosts()
+    {
+        _PathGraph = null;
+    }
     public void InvalidatePathGraph()
     {
         CharacterManager.ResetCharacterTaskIgnores();
-        pathGraph = null;
+        InvalidatePathCosts();
     }
 }

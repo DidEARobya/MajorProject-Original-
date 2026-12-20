@@ -1,63 +1,75 @@
-using System.Collections;
 using System.Collections.Generic;
-using System.Threading;
-using UnityEngine;
+
+public class TaskRequest
+{
+    public readonly CharacterController Character;
+    public readonly Tile Start;
+    public readonly PriorityLevel[] Priorities;
+    public readonly HashSet<Task> IgnoredTasks;
+
+    public TaskRequest(CharacterController character)
+    {
+        Character = character;
+        Start = character.currentTile;
+        Priorities = character.priorityDict.levelList.ToArray();
+        IgnoredTasks = new HashSet<Task>(character.ignoredTasks);
+    }
+}
 
 public class TaskRequestHandler
 {
-    static Queue<CharacterController> requests = new Queue<CharacterController>();
+    private static readonly ThreadedRequestQueue<TaskRequest, SearchSnapshot, TaskSearchResult> _Requests =
+        new ThreadedRequestQueue<TaskRequest, SearchSnapshot, TaskSearchResult>(SearchSnapshot.Capture, TaskSearch.FindTask, ApplyResult);
 
-    static object requestCompleteLock = new object();
-
-    static bool isHandlingRequest = false;
-
-    public static void RequestTask(CharacterController request)
+    public static void RequestTask(CharacterController character)
     {
-        if (requests.Contains(request))
+        if (character.requestedTask == true)
         {
             return;
         }
 
-        request.requestedTask = true;
-        requests.Enqueue(request);
-        return;
+        character.TaskRequest = new TaskRequest(character);
+        _Requests.Enqueue(character.TaskRequest);
     }
     public static void Update()
     {
-        if (requests.Count > 0 && isHandlingRequest == false)
-        {
-            ThreadPool.QueueUserWorkItem(delegate { ThreadedCompleteRequest(); });
-        }
+        _Requests.Update();
     }
-    static void ThreadedCompleteRequest()
+    private static void ApplyResult(TaskRequest request, TaskSearchResult result)
     {
-        lock (requestCompleteLock)
+        CharacterController character = request.Character;
+
+        if (character.TaskRequest != request)
         {
-            if (requests.Count == 0)
+            return;
+        }
+
+        character.TaskRequest = null;
+
+        // The character may have started resting during the search
+        if (result == null || character.CanTakeTasks == false)
+        {
+            return;
+        }
+
+        TaskManager taskManager = GameManager.GetTaskManager();
+
+        // The world may have changed during the search, so both cases are checked again
+        if (result.Task != null)
+        {
+            if (taskManager.TryClaimTask(result.Task) == true)
             {
-                return;
+                character.AssignTask(result.Task);
             }
 
-            isHandlingRequest = true;
+            return;
+        }
 
-            CharacterController request = requests.Dequeue();
+        Task haulTask = taskManager.CreateHaulToStorageTask(character, result.ItemTile, result.StorageTile);
 
-            if (request == null)
-            {
-                isHandlingRequest = false;
-                return;
-            }
-
-            Task task = request.priorityDict.GetTask();
-
-            if (task != null)
-            {
-                task.worker = request;
-                request.taskList.Add(task);
-            }
-
-            request.requestedTask = false;
-            isHandlingRequest = false;
+        if (haulTask != null)
+        {
+            character.AssignTask(haulTask);
         }
     }
 }

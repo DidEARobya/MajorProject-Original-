@@ -25,6 +25,12 @@ public class TaskManager
             return;
         }
 
+        if (taskLists.ContainsKey(type) == false)
+        {
+            Debug.LogError("No task list for type: " + type);
+            return;
+        }
+
         if (taskLists[type].Contains(task) == true)
         {
             return;
@@ -57,134 +63,65 @@ public class TaskManager
     {
         taskCreatedCallback -= task;
     }
-    public Task GetTask(TaskType type, CharacterController character)
+    public Dictionary<TaskType, Dictionary<Tile, Task>> GetAvailableTasks()
     {
-        if (taskLists[type].Count == 0)
-        {
-            return null;
-        }
+        Dictionary<TaskType, Dictionary<Tile, Task>> available = new Dictionary<TaskType, Dictionary<Tile, Task>>();
 
-        bool taskAvailable = false;
-
-        foreach (Task t in taskLists[type])
+        foreach (KeyValuePair<TaskType, List<Task>> pair in taskLists)
         {
-            if(character.ignoredTasks.Contains(t) == false)
+            Dictionary<Tile, Task> tasks = new Dictionary<Tile, Task>();
+
+            foreach (Task task in pair.Value)
             {
-                taskAvailable = true;
-            }
-        }
-
-        if(taskAvailable == false)
-        {
-            return null;    
-        }
-
-        Task task = GetClosestValidTask(character.currentTile, type);
-
-        if (task == null)
-        {
-            foreach(Task t in taskLists[type])
-            {
-                character.ignoredTasks.Add(t);
+                tasks[task.tile] = task;
             }
 
-            return null;
+            available.Add(pair.Key, tasks);
         }
 
-        taskLists[type].Remove(task);
-
-        return task;
+        return available;
     }
-
-    Task GetClosestValidTask(Tile start, TaskType type)
+    public bool TryClaimTask(Task task)
     {
-        BFS_Search search = new BFS_Search();
-        Region toCheck = search.GetClosestRegionWithTask(GameManager.GetRegionManager().GetRegionAtTile(start), true, type);
-
-        search = null;
-
-        if (toCheck == null)
-        {
-            return null;
-        }
-
-        float lowestDist = Mathf.Infinity;
-        Tile closest = null;
-
-        foreach (Tile tile in toCheck.searchTiles)
-        {
-            if (tile.task == null || tile.task.taskType != type || tile.task.worker != null)
-            {
-                continue;
-            }
-
-            int distX = Mathf.Abs(start.x - tile.x);
-            int distY = Mathf.Abs(start.y - tile.y);
-
-            if (lowestDist > (distX + distY))
-            {
-                closest = tile;
-                lowestDist = distX + distY;
-            }
-        }
-
-        if (closest == null)
-        {
-            return null;
-        }
-
-        return closest.task;
+        return taskLists[task.taskType].Remove(task);
     }
     public int GetQueueSize(TaskType type)
     {
         return taskLists[type].Count;
     }
 
-    public Task CreateHaulToStorageTask(CharacterController character)
+    public Task CreateHaulToStorageTask(CharacterController character, Tile itemTile, Tile storageTile)
     {
-        if(StorageManager.storageTiles.Count == 0 || InventoryManager.inventories.Count == 0)
+        Inventory inventory = itemTile.inventory;
+
+        if (inventory.isStored == true || storageTile.inventory.isStored == false)
         {
             return null;
         }
 
-        Tile tile = InventoryManager.GetClosestValidItem(character.currentTile, false);
+        int amount = storageTile.inventory.CanBeStored(inventory.item, inventory.GetAvailableAmount());
 
-        if(tile == null)
+        if (amount <= 0)
         {
             return null;
         }
 
-        Tile toStoreAt = StorageManager.GetClosestAcceptableInventory(tile, tile.inventory.item, tile.inventory.stackSize);
-
-        if(toStoreAt == null)
-        {
-            tile.inventory.isQueried = false;
-            return null;
-        }
-
-        int amount = toStoreAt.inventory.CanBeStored(tile.inventory.item, tile.inventory.stackSize);
-        toStoreAt.inventory.toBeStored += amount;
-
-        Task task = new HaulTask(tile, (t) => { InventoryManager.DropInventory(character.inventory, toStoreAt); }, toStoreAt, (t) => { InventoryManager.PickUp(character, tile, amount); }, TaskType.HAULING);
-
-        return task;
+        return new HaulTask(itemTile, (t) => { InventoryManager.DropInventory(character.inventory, storageTile); }, storageTile, (t) => { InventoryManager.PickUp(character, itemTile, amount); }, amount);
     }
-    public HaulTask CreateHaulToJobSiteTask(RequirementTask jobSite, CharacterController character, ItemData type, Tile toStoreAt, int amount = 0)
+    public HaulTask CreateHaulToJobSiteTask(RequirementTask jobSite, CharacterController character, ItemData type, Tile itemTile, int required)
     {
-        if (InventoryManager.inventories.Count == 0)
+        if (itemTile.inventory.item != type)
         {
             return null;
         }
 
-        Tile tile = InventoryManager.GetClosestValidItem(character.currentTile, type, amount);
+        int amount = Mathf.Min(required, itemTile.inventory.GetAvailableAmount());
 
-        if (tile == null)
+        if (amount <= 0)
         {
             return null;
         }
 
-        HaulTask task = new HaulTask(tile, (t) => { jobSite.StoreComponent(character.inventory); }, toStoreAt, (t) => { InventoryManager.PickUp(character, tile, amount); }, TaskType.HAULING);
-
-        return task;
+        return new HaulTask(itemTile, (t) => { jobSite.StoreComponent(character.inventory); }, jobSite.tile, (t) => { InventoryManager.PickUp(character, itemTile, amount); }, amount, jobSite);
     }
 }

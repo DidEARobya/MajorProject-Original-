@@ -1,152 +1,63 @@
-using Priority_Queue;
-using System.Collections;
+using System;
 using System.Collections.Generic;
-using System.IO;
-using Unity.VisualScripting;
 using UnityEngine;
 
-public class BFS_Search
+public static class BFS_Search
 {
-    bool isPlayer;
-
-    Queue<Region> openSet;
-
-    public BFS_Search()
+    // Finds the closest valid candidate within the nearest region that contains one
+    public static Tile GetClosestTile<T>(RegionGraph regions, Tile start, Dictionary<Tile, T> candidates, Func<T, bool> isValid)
     {
-    }
-    public Region GetClosestRegionWithItem(Region start, bool _isPlayer, bool checkIfStored = false, ItemData item = null)
-    {
-        openSet = new Queue<Region>();
-        openSet.Enqueue(start);
-        HashSet<Region> beenChecked = new HashSet<Region>();
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        List<RegionNode> entryNodes = regions.GetEntryNodes(start);
+        Queue<RegionNode> openSet = new Queue<RegionNode>(entryNodes);
+        HashSet<RegionNode> beenChecked = new HashSet<RegionNode>(entryNodes);
 
         while (openSet.Count > 0)
         {
-            Region current = openSet.Dequeue();
+            RegionNode current = openSet.Dequeue();
+            Tile closest = GetClosestTileInRegion(current, start, candidates, isValid);
 
-            if (current == null)
+            if (closest != null)
             {
-                continue;
+                return closest;
             }
 
-            beenChecked.Add(current);
-
-            if (item == null)
+            foreach (RegionNode neighbour in current.Neighbours)
             {
-                if (current.GetItemDictSize() > 0)
+                if (beenChecked.Add(neighbour) == true)
                 {
-                    if (checkIfStored == true)
-                    {
-                        if (current.ContainsUnstoredItem() == true)
-                        {
-                            return current;
-                        }
-                    }
-                    else
-                    {
-                        return current;
-                    }
+                    openSet.Enqueue(neighbour);
                 }
-            }
-            else
-            {
-                if (current.Contains(item) > 0)
-                {
-                    if(checkIfStored == true)
-                    {
-                        if(current.ContainsUnstoredItem() == true)
-                        {
-                            return current;
-                        }
-                    }
-                    else
-                    {
-                        return current;
-                    }
-                }
-            }
-
-            foreach(Region region in current.GetNeighbours())
-            {
-                if (beenChecked.Contains(region))
-                {
-                    continue;
-                }
-
-                openSet.Enqueue(region);
             }
         }
 
         return null;
     }
-    public Region GetClosestRegionWithTask(Region start, bool _isPlayer, TaskType type)
+    private static Tile GetClosestTileInRegion<T>(RegionNode region, Tile start, Dictionary<Tile, T> candidates, Func<T, bool> isValid)
     {
-        openSet = new Queue<Region>();
-        openSet.Enqueue(start);
-        HashSet<Region> beenChecked = new HashSet<Region>();
+        int lowestDist = int.MaxValue;
+        Tile closest = null;
 
-        while (openSet.Count > 0)
+        foreach (Tile tile in region.SearchTiles)
         {
-            Region current = openSet.Dequeue();
-
-            if (current == null)
+            if (candidates.TryGetValue(tile, out T candidate) == false || isValid(candidate) == false)
             {
                 continue;
             }
 
-            beenChecked.Add(current);
+            int dist = Mathf.Abs(start.x - tile.x) + Mathf.Abs(start.y - tile.y);
 
-            if(current.ContainsTask(type) == true)
+            if (dist < lowestDist)
             {
-                return current;
-            }
-
-            foreach (Region region in current.GetNeighbours())
-            {
-                if (beenChecked.Contains(region))
-                {
-                    continue;
-                }
-
-                openSet.Enqueue(region);
+                closest = tile;
+                lowestDist = dist;
             }
         }
 
-        return null;
-    }
-    public Region GetClosestRegionWithStorage(Region start, bool _isPlayer, ItemData type, int amount)
-    {
-        openSet = new Queue<Region>();
-        openSet.Enqueue(start);
-        HashSet<Region> beenChecked = new HashSet<Region>();
-
-        while (openSet.Count > 0)
-        {
-            Region current = openSet.Dequeue();
-
-            if (current == null)
-            {
-                continue;
-            }
-
-            beenChecked.Add(current);
-
-            if (current.ContainsValidStorage(type, amount) == true)
-            {
-                return current;
-            }
-
-            foreach (Region region in current.GetNeighbours())
-            {
-                if (beenChecked.Contains(region))
-                {
-                    continue;
-                }
-
-                openSet.Enqueue(region);
-            }
-        }
-
-        return null;
+        return closest;
     }
 }

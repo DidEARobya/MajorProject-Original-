@@ -19,16 +19,24 @@ public class Task
 
     protected bool isFloor;
 
+    // The job this task was created for, if any
+    public virtual Task ParentTask => null;
+
+    // True while the task is waiting for a search result
+    public virtual bool IsWaiting => false;
+
+    protected virtual bool OccupiesTile => true;
+
     public Task (Tile _tile, Action<Task> _taskCompleteCallback, TaskType type, bool _isFloor, float _taskTime = 1)
     {
         tile = _tile;
-        tile.task = this;
         taskTime = _taskTime;
         taskType = type;
         isFloor = _isFloor;
 
-        if(tile != null)
+        if(tile != null && OccupiesTile == true)
         {
+            tile.task = this;
             tile.isPendingTask = true;
         }
 
@@ -57,26 +65,35 @@ public class Task
 
         if (taskTime <= 0)
         {
-            tile.isPendingTask = false;
-
-            if (taskCompleteCallback != null)
-            {
-                taskCompleteCallback(this);
-                tile.task = null;
-            }
+            CompleteTask();
         }
+    }
+    protected void CompleteTask()
+    {
+        // Cleared first, as the callbacks can queue a new task on this tile
+        ClearTile();
+
+        if (taskCompleteCallback != null)
+        {
+            taskCompleteCallback(this);
+        }
+
+        worker = null;
     }
     public virtual void CancelTask(bool isCancelled, bool toIgnore = false)
     {
         if (worker != null)
         {
-            if(isCancelled == true && toIgnore == true)
-            {
-                worker.ignoredTasks.Add(this);
-            }
+            CharacterController previousWorker = worker;
 
             worker.CancelTask(this);
             worker = null;
+
+            // Added last, as dropping items during the cancel clears the ignored tasks
+            if (isCancelled == true && toIgnore == true)
+            {
+                previousWorker.ignoredTasks.Add(this);
+            }
         }
 
         if (isCancelled == true)
@@ -86,8 +103,16 @@ public class Task
         }
 
         GameManager.GetTaskManager().RemoveTask(this, taskType);
+        ClearTile();
+    }
+    private void ClearTile()
+    {
+        if (tile.task != this)
+        {
+            return;
+        }
 
-        tile.isPendingTask = false;
         tile.task = null;
+        tile.isPendingTask = false;
     }
 }

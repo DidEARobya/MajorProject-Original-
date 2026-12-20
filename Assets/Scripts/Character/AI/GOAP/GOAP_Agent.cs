@@ -4,8 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using Unity.VisualScripting;
-using UnityEditor;
-using UnityEditor.PackageManager.Requests;
 using UnityEngine;
 
 public class GOAP_Agent
@@ -30,6 +28,9 @@ public class GOAP_Agent
     int planFailCounter;
 
     public bool isSocialising = false;
+    public bool IsResting = false;
+
+    public bool CanTakeTasks => stamina >= 30 && IsResting == false;
 
     public float stamina = 100;
     public GOAP_Agent(CharacterController _character)
@@ -80,7 +81,7 @@ public class GOAP_Agent
     }
     public void Update(float deltaTime)
     {
-        if (stamina >= 30)
+        if (CanTakeTasks == true)
         {
             taskSensor.Update(deltaTime);
         }
@@ -91,7 +92,7 @@ public class GOAP_Agent
 
             if (actionPlan != null && actionPlan.actions.Count > 0)
             {
-                character.pathFinder = null;
+                character.CancelPath();
 
                 currentGoal = actionPlan.goal;
                 currentAction = actionPlan.actions.Pop();
@@ -104,7 +105,12 @@ public class GOAP_Agent
             if (beliefs["Exhausted"].Evaluate() == true && currentGoal.name != "PassOut")
             {
                 currentAction.Stop();
+                currentAction = null;
                 actionPlan = null;
+
+                lastGoal = currentGoal;
+                currentGoal = null;
+                return;
             }
 
             currentAction.Update(deltaTime);
