@@ -45,24 +45,11 @@ public class WorldController : MonoBehaviour
         {
             for (int y = 0; y < worldGrid.mapSize; y++)
             {
-                Tile tileData = worldGrid.GetTile(x, y);
-                tileData.SetNeighbours();
-                Vector3 tilePos = new Vector2(tileData.x, tileData.y);
-
-                GameObject tileObj = new GameObject();
-                tileObj.name = "Tile: " + x + "_" + y;
-                tileObj.transform.SetParent(tileSpriteController.transform, true);
-                tileObj.transform.position = tilePos;
-
-                SpriteRenderer renderer = tileObj.AddComponent<SpriteRenderer>();
-                renderer.sortingLayerName = "Background";
-
-                tileData.SetGameObject(tileObj);
-                tileData.SetTileChangedCallback((tile) => { tileSpriteController.OnTileTypeChange(tile, tileObj); });
-
-                tileSpriteController.SetTileSprite(tileObj, tileData.terrainType, tileData.floorType);
+                worldGrid.GetTile(x, y).SetNeighbours();
             }
         }
+
+        tileSpriteController.DrawWorld(worldGrid);
     }
     public void GenerateTerrain()
     {

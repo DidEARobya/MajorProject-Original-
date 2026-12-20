@@ -9,18 +9,18 @@ public class DestroyTask : Task
     Color colour;
     SpriteRenderer spriteRenderer;
 
+    public static event Action<Tile, bool> FloorDestroyMarked;
+
     public DestroyTask(Tile _tile, Action<Task> _taskCompleteCallback, TaskType type, bool _isFloor, float targetDurability) : base(_tile, _taskCompleteCallback, type, _isFloor, targetDurability)
     {
-        if(isFloor == false)
+        if(isFloor == true)
         {
-            spriteRenderer = tile.installedObject.gameObject.GetComponent<SpriteRenderer>();
-            colour = spriteRenderer.color;
+            RaiseFloorDestroyMarked(tile, true);
+            return;
         }
-        else
-        {
-            spriteRenderer = tile.tileObj.GetComponent<SpriteRenderer>();
-            colour = spriteRenderer.color;
-        }
+
+        spriteRenderer = tile.installedObject.gameObject.GetComponent<SpriteRenderer>();
+        colour = spriteRenderer.color;
 
         Color _colour = colour;
         _colour.r = 1f;
@@ -28,6 +28,15 @@ public class DestroyTask : Task
         _colour.b = 0f;
 
         spriteRenderer.color = _colour;
+    }
+    static void RaiseFloorDestroyMarked(Tile tile, bool isMarked)
+    {
+        if (FloorDestroyMarked == null)
+        {
+            return;
+        }
+
+        FloorDestroyMarked(tile, isMarked);
     }
     public override void InitTask(CharacterController character)
     {
@@ -42,7 +51,7 @@ public class DestroyTask : Task
         {
             if (isFloor == true)
             {
-                spriteRenderer.color = colour;
+                RaiseFloorDestroyMarked(tile, false);
             }
         }
     }
@@ -50,7 +59,11 @@ public class DestroyTask : Task
     {
         if (isCancelled == false)
         {
-            if(spriteRenderer == null)
+            if (isFloor == true)
+            {
+                RaiseFloorDestroyMarked(tile, false);
+            }
+            else if(spriteRenderer == null)
             {
                 Debug.Log("Invalid Sprite Renderer");
             }

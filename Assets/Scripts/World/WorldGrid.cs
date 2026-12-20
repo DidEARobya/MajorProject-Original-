@@ -18,6 +18,9 @@ public class WorldGrid
 
     private Path_TileGraph _PathGraph;
 
+    // Raised when a tile's terrain or floor changes
+    public event Action<Tile> TileChanged;
+
     public WorldGrid()
     {
         mapSize = GameManager.instance.mapSize;
@@ -51,6 +54,15 @@ public class WorldGrid
         }
 
         return tiles[x, y];
+    }
+    public void RaiseTileChanged(Tile tile)
+    {
+        if (TileChanged == null)
+        {
+            return;
+        }
+
+        TileChanged(tile);
     }
     public Tile GetRandomTileUsingRadius(Tile start, int radius)
     {
