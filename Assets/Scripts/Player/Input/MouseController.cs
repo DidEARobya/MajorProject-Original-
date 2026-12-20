@@ -71,7 +71,7 @@ public class MouseController : MonoBehaviour
     protected Vector2 selectionDragEnd;
 
     private Vector3 currentMousePos;
-    private Vector3 lastMousePos;
+    private Vector3 _LastMouseScreenPos;
 
     private int startX;
     private int startY;
@@ -318,14 +318,17 @@ public class MouseController : MonoBehaviour
 
         if (Input.GetMouseButton(2))
         {
-            Vector3 difference = lastMousePos - currentMousePos;
-            vCamera.transform.Translate(difference);
+            // Both points use this frame's camera; Cinemachine only moves it after Update
+            Vector3 difference = camera.ScreenToWorldPoint(_LastMouseScreenPos) - camera.ScreenToWorldPoint(Input.mousePosition);
+
+            // Start from the confined camera position so dragging past the bounds doesn't build up
+            Vector3 confinedPos = camera.transform.position;
+            vCamera.transform.position = new Vector3(confinedPos.x + difference.x, confinedPos.y + difference.y, vCamera.transform.position.z);
         }
 
         _RegionDebugView.Update(tileUnderMouse);
 
-        lastMousePos = camera.ScreenToWorldPoint(Input.mousePosition);
-        lastMousePos.z = 0;
+        _LastMouseScreenPos = Input.mousePosition;
 
         float val = Input.GetAxis("Mouse ScrollWheel");
 
@@ -334,7 +337,7 @@ public class MouseController : MonoBehaviour
             vCamera.Lens.OrthographicSize -= vCamera.Lens.OrthographicSize * val;
             vCamera.Lens.OrthographicSize = Mathf.Clamp(vCamera.Lens.OrthographicSize, 4, 15);
 
-            confiner.InvalidateBoundingShapeCache();
+            confiner.InvalidateLensCache();
         }
     }
     private void MouseInputs()
