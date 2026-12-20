@@ -48,7 +48,14 @@ public class MouseController : MonoBehaviour
     public FloorType floorType;
 
     protected Tile tileUnderMouse;
-    protected Region highlightedRegion;
+
+    private static readonly UnityEngine.Color _SelectionColour = new UnityEngine.Color(0f, 0f, 1f, 0.3f);
+
+    private TileOverlayLayer _SelectionLayer;
+    private RectInt _ShownSelection;
+    private bool _IsSelectionShown = false;
+
+    private RegionDebugView _RegionDebugView;
 
     protected Tile selectedTile;
 
@@ -96,6 +103,13 @@ public class MouseController : MonoBehaviour
     public void Init(WorldGrid _grid)
     {
         grid = _grid;
+
+        TileOverlayRenderer overlays = GameManager.GetTileOverlays();
+        _SelectionLayer = overlays.GetLayer("Selection");
+
+        _RegionDebugView = new RegionDebugView();
+        _RegionDebugView.Init(overlays);
+
         isReady = true;
     }
     public void SetToSelect()
@@ -225,10 +239,7 @@ public class MouseController : MonoBehaviour
     {
         displayRegions = !displayRegions;
 
-        if(displayRegions == false && highlightedRegion != null)
-        {
-            highlightedRegion.DestroyDisplayTiles(false);
-        }
+        _RegionDebugView.SetEnabled(displayRegions);
     }
     void UpdateText()
     {
@@ -299,20 +310,7 @@ public class MouseController : MonoBehaviour
             camera.transform.Translate(difference);
         }
 
-        if(displayRegions == true && tileUnderMouse != null && tileUnderMouse.region != highlightedRegion)
-        {
-            if(highlightedRegion != null)
-            {
-                highlightedRegion.DestroyDisplayTiles(false);
-            }
-
-            highlightedRegion = tileUnderMouse.region;
-
-            if (highlightedRegion != null)
-            {
-                highlightedRegion.HighlightTiles(UnityEngine.Color.yellow, false);
-            }
-        }
+        _RegionDebugView.Update(tileUnderMouse);
 
         lastMousePos = camera.ScreenToWorldPoint(Input.mousePosition);
         lastMousePos.z = 0;
@@ -371,31 +369,11 @@ public class MouseController : MonoBehaviour
             startY = temp;
         }
 
-        if(selected.Count > 0)
-        {
-            foreach(Tile tile in selected)
-            {
-                tile.SetSelected(false);
-            }
-
-            selected.Clear();
-        }
+        ClearSelection();
 
         if (Input.GetMouseButton(0))
         {
-            for (int x = startX; x <= endX; x++)
-            {
-                for (int y = startY; y <= endY; y++)
-                {
-                    Tile temp = grid.GetTile(x, y);
-
-                    if (temp != null)
-                    {
-                        temp.SetSelected(true);
-                        selected.Add(temp);
-                    }
-                }
-            }
+            ShowSelection(startX, startY, endX, endY);
         }
         if (Input.GetMouseButtonUp(0))
         {
@@ -444,15 +422,7 @@ public class MouseController : MonoBehaviour
             yRow = false;
         }
 
-        if (selected.Count > 0)
-        {
-            foreach (Tile tile in selected)
-            {
-                tile.SetSelected(false);
-            }
-
-            selected.Clear();
-        }
+        ClearSelection();
 
         if (xRow == true && yRow == false)
         {
@@ -465,16 +435,7 @@ public class MouseController : MonoBehaviour
 
             if (Input.GetMouseButton(0))
             {
-                for (int x = startX; x <= endX; x++)
-                {
-                    Tile temp = grid.GetTile(x, startY);
-
-                    if (temp != null)
-                    {
-                        temp.SetSelected(true);
-                        selected.Add(temp);
-                    }
-                }
+                ShowSelection(startX, startY, endX, startY);
             }
             if (Input.GetMouseButtonUp(0))
             {
@@ -502,16 +463,7 @@ public class MouseController : MonoBehaviour
 
             if (Input.GetMouseButton(0))
             {
-                for (int y = startY; y <= endY; y++)
-                {
-                    Tile temp = grid.GetTile(startX, y);
-
-                    if (temp != null)
-                    {
-                        temp.SetSelected(true);
-                        selected.Add(temp);
-                    }
-                }
+                ShowSelection(startX, startY, startX, endY);
             }
             if (Input.GetMouseButtonUp(0))
             {
@@ -532,16 +484,7 @@ public class MouseController : MonoBehaviour
         {
             if (Input.GetMouseButton(0))
             {
-                for (int x = startX; x <= endX; x++)
-                {
-                    Tile temp = grid.GetTile(x, startY);
-
-                    if (temp != null)
-                    {
-                        temp.SetSelected(true);
-                        selected.Add(temp);
-                    }
-                }
+                ShowSelection(startX, startY, endX, startY);
             }
 
             if (Input.GetMouseButtonUp(0))
@@ -558,15 +501,8 @@ public class MouseController : MonoBehaviour
     }
     private void SingleBuildMode()      
     {
-        if (selected.Count > 0)
-        {
-            foreach (Tile tile in selected)
-            {
-                tile.SetSelected(false);
-            }
-
-            selected.Clear();
-        }
+        selected.Clear();
+        HideSelection();
 
         if (Input.GetMouseButtonUp(0))
         {
@@ -585,12 +521,71 @@ public class MouseController : MonoBehaviour
                 }
                 else
                 {
-                    temp.SetSelected(true);
+                    ShowSelection(temp.x, temp.y, temp.x, temp.y);
                     selected.Add(temp);
                     SelectedFunctions(selected);
                 }
             }
         }
+    }
+    // Keeps the shown area while the mouse is held, so a drag only redraws when it changes
+    void ClearSelection()
+    {
+        selected.Clear();
+
+        if (Input.GetMouseButton(0) == true)
+        {
+            return;
+        }
+
+        HideSelection();
+    }
+    void HideSelection()
+    {
+        if (_IsSelectionShown == false || _SelectionLayer == null)
+        {
+            return;
+        }
+
+        _SelectionLayer.ClearAll();
+        _IsSelectionShown = false;
+    }
+    void ShowSelection(int fromX, int fromY, int toX, int toY)
+    {
+        if (_SelectionLayer == null)
+        {
+            return;
+        }
+
+        int maxIndex = grid.mapSize - 1;
+        int minX = Mathf.Min(fromX, toX);
+        int maxX = Mathf.Max(fromX, toX);
+        int minY = Mathf.Min(fromY, toY);
+        int maxY = Mathf.Max(fromY, toY);
+
+        if (maxX < 0 || maxY < 0 || minX > maxIndex || minY > maxIndex)
+        {
+            HideSelection();
+            return;
+        }
+
+        minX = Mathf.Max(minX, 0);
+        minY = Mathf.Max(minY, 0);
+        maxX = Mathf.Min(maxX, maxIndex);
+        maxY = Mathf.Min(maxY, maxIndex);
+
+        RectInt area = new RectInt(minX, minY, maxX - minX + 1, maxY - minY + 1);
+
+        if (_IsSelectionShown == true && area.Equals(_ShownSelection) == true)
+        {
+            return;
+        }
+
+        _SelectionLayer.ClearAll();
+        _SelectionLayer.SetArea(area, _SelectionColour);
+
+        _ShownSelection = area;
+        _IsSelectionShown = true;
     }
     void SelectedFunctions(HashSet<Tile> temp)
     {

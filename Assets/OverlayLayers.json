@@ -1,0 +1,29 @@
+{
+    "Items":
+    [
+        {
+            "Id": "Zones",
+            "SortingLayer": "Zones",
+            "Order": 0,
+            "IsDebug": false
+        },
+        {
+            "Id": "Regions",
+            "SortingLayer": "Zones",
+            "Order": 10,
+            "IsDebug": true
+        },
+        {
+            "Id": "Selection",
+            "SortingLayer": "Zones",
+            "Order": 20,
+            "IsDebug": false
+        },
+        {
+            "Id": "TaskPreview",
+            "SortingLayer": "Foreground",
+            "Order": -1,
+            "IsDebug": false
+        }
+    ]
+}

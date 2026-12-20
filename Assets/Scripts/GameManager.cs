@@ -59,6 +59,13 @@ public class GameManager : MonoBehaviour
 
     ZoneManager zoneManager;
 
+    TileOverlayRenderer _TileOverlays;
+    ZoneOverlayView _ZoneOverlayView;
+    FloorTaskOverlayView _FloorTaskOverlayView;
+
+    [SerializeField]
+    public string OverlayLayersFileName = "OverlayLayers.json";
+
     [SerializeField]
     public SpriteAtlas terrainAtlas;
     [SerializeField]
@@ -88,6 +95,15 @@ public class GameManager : MonoBehaviour
         inventorySpriteController.AssignAtlas();
         tileSpriteController.AssignAtlas();
         installedSpriteController.AssignAtlas();
+
+        _TileOverlays = new TileOverlayRenderer();
+        _TileOverlays.Init(FileHandler.ReadFromJSON<TileOverlayLayerData>(OverlayLayersFileName, false));
+
+        _ZoneOverlayView = new ZoneOverlayView();
+        _ZoneOverlayView.Init(_TileOverlays);
+
+        _FloorTaskOverlayView = new FloorTaskOverlayView();
+        _FloorTaskOverlayView.Init(_TileOverlays, tileSpriteController.GetFloorSprite(FloorType.TASK_FLOOR));
 
         worldController.Init(tileSpriteController);
         worldGrid = worldController.worldGrid;
@@ -125,6 +141,10 @@ public class GameManager : MonoBehaviour
     public static WorldGrid GetWorldGrid()
     {
         return instance.worldGrid;
+    }
+    public static TileOverlayRenderer GetTileOverlays()
+    {
+        return instance._TileOverlays;
     }
     public static TileSpriteController GetTileSpriteController()
     {

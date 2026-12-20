@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,6 +15,17 @@ public class Zone
     public Color zoneColour;
     public HashSet<Tile> tiles = new HashSet<Tile>();
 
+    public static event Action<Tile> TileZoneChanged;
+
+    protected static void RaiseTileZoneChanged(Tile tile)
+    {
+        if (TileZoneChanged == null)
+        {
+            return;
+        }
+
+        TileZoneChanged(tile);
+    }
     public HashSet<Tile> UpdateZone()
     {
         if(tiles.Count == 0)
@@ -86,7 +98,7 @@ public class Zone
 
         tiles.Add(tile);
         tile.zone = this;
-        tile.UpdateVisual();
+        RaiseTileZoneChanged(tile);
     }
 
     public virtual void RemoveTile(Tile tile)
@@ -104,7 +116,7 @@ public class Zone
             tile.task.CancelTask(false);
         }
 
-        tile.UpdateVisual();
+        RaiseTileZoneChanged(tile);
 
         if(tiles.Count == 0)
         {
@@ -119,7 +131,7 @@ public class Zone
             if (tile.zone == this)
             {
                 tile.zone = null;
-                tile.UpdateVisual();
+                RaiseTileZoneChanged(tile);
             }
         }
 

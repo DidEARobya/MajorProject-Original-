@@ -81,16 +81,7 @@ public class Tile : InventoryOwner, INodeData
     public bool isPendingTask = false;
 
     public Zone zone = null;
-    public GameObject zoneObj = null;
 
-    public bool isSelected = false;
-    public GameObject selectedObj = null;
-
-    public Color regionColour;
-    public bool displayRegion = false;
-    public GameObject regionDisplayObj = null;
-
-    public GameObject taskDisplayObject = null;
     public Tile(WorldGrid grid, int _x, int _y, float noiseVal = 0) : base (InventoryOwnerType.TILE)
     {
         world = grid;
@@ -171,16 +162,6 @@ public class Tile : InventoryOwner, INodeData
 
         floorType = floor;
 
-        UpdateVisual();
-    }
-    public void SetSelected(bool selected)
-    {
-        if(isSelected == selected)
-        {
-            return;
-        }
-
-        isSelected = selected;
         UpdateVisual();
     }
     public void UpdateVisual()

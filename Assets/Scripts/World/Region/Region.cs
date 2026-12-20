@@ -18,6 +18,8 @@ public class Region
     public float fCost;
 
     public HashSet<Tile> tiles = new HashSet<Tile>();
+
+    public static event Action<Region> RegionDeleted;
     public HashSet<Tile> searchTiles = new HashSet<Tile>();
 
     private List<Tile> _northPairs = new List<Tile>();
@@ -38,57 +40,6 @@ public class Region
     {
         _inCluster = inCluster;
         isDoor = false;
-    }
-    public void HighlightTiles(UnityEngine.Color colour, bool isNeighbour)
-    {
-        foreach (Tile tile in tiles)
-        {
-            if(tile.displayRegion == true)
-            {
-                continue;
-            }
-
-            tile.displayRegion = true;
-            tile.regionColour = colour;
-            tile.UpdateVisual();
-        }
-
-        if(isNeighbour == true)
-        {
-            return;
-        }
-
-        foreach(int i in _spans)
-        {
-            Region region = GameManager.GetRegionManager().GetNeighbour(i, this);
-
-            if(region != null)
-            {
-                region.HighlightTiles(UnityEngine.Color.red, true);
-            }
-        }
-    }
-    public void DestroyDisplayTiles(bool isNeighbour)
-    {
-        foreach (Tile tile in tiles)
-        {
-            tile.displayRegion = false;
-            tile.UpdateVisual();
-        }
-
-        if(isNeighbour == true) 
-        { 
-            return; 
-        }
-
-        foreach (int i in _spans)
-        {
-            Region region = GameManager.GetRegionManager().GetNeighbour(i, this);
-            if(region != null)
-            {
-                region.DestroyDisplayTiles(true);
-            }
-        }
     }
     protected virtual void FindEdges(Tile tile)
     {
@@ -273,13 +224,12 @@ public class Region
             foreach (Tile tile in tiles)
             {
                 tile.region = null;
-
-                if(tile.displayRegion == true)
-                {
-                    tile.displayRegion = false;
-                    tile.UpdateVisual();
-                }
             }
+        }
+
+        if (RegionDeleted != null)
+        {
+            RegionDeleted(this);
         }
 
         tiles.Clear();

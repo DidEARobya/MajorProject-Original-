@@ -41,7 +41,7 @@ public class StorageZone : Zone
             {
                 tile.zone = null;
                 StorageManager.RemoveTile(tile);
-                tile.UpdateVisual();
+                RaiseTileZoneChanged(tile);
             }
         }
 
