@@ -52,8 +52,6 @@ public class Tile : InventoryOwner, INodeData
     Dictionary<Tile, Direction> neighbourTiles = new Dictionary<Tile, Direction>();
     Dictionary<Direction, Tile> neighbourDirections = new Dictionary<Direction, Tile>();
 
-    public GameObject tileObj;
-
     public TerrainType terrainType = TerrainType.GOOD_SOIL;
     public FloorType floorType = FloorType.NONE;
 
@@ -69,8 +67,6 @@ public class Tile : InventoryOwner, INodeData
 
     public new int x;
     public new int y;
-
-    Action<Tile> tileChangedCallback;
 
     public Accessibility accessibility = Accessibility.ACCESSIBLE;
 
@@ -136,15 +132,6 @@ public class Tile : InventoryOwner, INodeData
             }
         }
     }
-    public void SetGameObject(GameObject obj)
-    {
-        if(obj == null)
-        {
-            return;
-        }
-
-        tileObj = obj;
-    }
     public void SetTerrainType(TerrainType terrain)
     {
         if(terrainType == terrain)
@@ -177,16 +164,13 @@ public class Tile : InventoryOwner, INodeData
         }
 
         floorType = floor;
-        world.InvalidatePathCosts();
+        world.InvalidatePathGraph();
 
         UpdateVisual();
     }
     public void UpdateVisual()
     {
-        if (tileChangedCallback != null)
-        {
-            tileChangedCallback(this);
-        }
+        world.RaiseTileChanged(this);
     }
     public bool PlaceObject(InstalledObject obj)
     {
@@ -487,13 +471,5 @@ public class Tile : InventoryOwner, INodeData
 
             return neighbourDirections[Direction.W];
         }
-    }
-    public void SetTileChangedCallback(Action<Tile> callback)
-    {
-        tileChangedCallback += callback;
-    }
-    public void RemoveTileChangedCallback(Action<Tile> callback)
-    {
-        tileChangedCallback -= callback;
     }
 }

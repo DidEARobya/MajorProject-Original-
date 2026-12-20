@@ -62,6 +62,7 @@ public class GameManager : MonoBehaviour
     TileOverlayRenderer _TileOverlays;
     ZoneOverlayView _ZoneOverlayView;
     FloorTaskOverlayView _FloorTaskOverlayView;
+    FloorDestroyOverlayView _FloorDestroyOverlayView;
 
     [SerializeField]
     public string OverlayLayersFileName = "OverlayLayers.json";
@@ -105,6 +106,9 @@ public class GameManager : MonoBehaviour
         _FloorTaskOverlayView = new FloorTaskOverlayView();
         _FloorTaskOverlayView.Init(_TileOverlays, tileSpriteController.GetFloorSprite(FloorType.TASK_FLOOR));
 
+        _FloorDestroyOverlayView = new FloorDestroyOverlayView();
+        _FloorDestroyOverlayView.Init(_TileOverlays);
+
         worldController.Init(tileSpriteController);
         worldGrid = worldController.worldGrid;
 
@@ -112,7 +116,6 @@ public class GameManager : MonoBehaviour
         taskManager.Init();
 
         inventorySpriteController.Init();
-        tileSpriteController.Init();
         installedSpriteController.Init();
         characterSpriteController.Init();
 

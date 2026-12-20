@@ -283,7 +283,7 @@ public class MouseController : MonoBehaviour
         {
             if (tileUnderMouse != null)
             {
-                tileOutline.transform.position = tileUnderMouse.tileObj.transform.position;
+                tileOutline.transform.position = new Vector3(tileUnderMouse.x, tileUnderMouse.y, 0);
 
                 if (selectedTile == null)
                 {
@@ -514,7 +514,7 @@ public class MouseController : MonoBehaviour
                 {
                     selectedTile = temp;
 
-                    selectedTileDisplay.transform.position = selectedTile.gameObj.transform.position;
+                    selectedTileDisplay.transform.position = new Vector3(selectedTile.x, selectedTile.y, 0);
                     selectedTileDisplay.SetActive(true);
 
                     uiManager.DisplayTileActionsPanel(selectedTile);

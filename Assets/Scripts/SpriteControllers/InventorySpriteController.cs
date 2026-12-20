@@ -6,12 +6,12 @@ using UnityEngine.U2D;
 
 public class InventorySpriteController : MonoBehaviour
 {
-    SpriteAtlas itemSprites;
+    SpriteAtlasCache itemSprites;
 
     public GameObject displayPrefab;
     public void AssignAtlas()
     {
-        itemSprites = GameManager.instance.itemAtlas;
+        itemSprites = new SpriteAtlasCache(GameManager.instance.itemAtlas);
     }
     public void Init()
     {
@@ -30,17 +30,27 @@ public class InventorySpriteController : MonoBehaviour
             return;
         }
 
-        obj = Instantiate(displayPrefab, inventory.owner.gameObj.transform);
+        InventoryOwnerType type = inventory.owner.GetOwnerType();
+
+        if (type == InventoryOwnerType.TILE)
+        {
+            obj = Instantiate(displayPrefab, transform);
+
+            // Keeps the prefab's offset, as it had when parented to the tile's object
+            obj.transform.position = new Vector3(inventory.owner.x, inventory.owner.y, 0) + displayPrefab.transform.localPosition;
+        }
+        else
+        {
+            obj = Instantiate(displayPrefab, inventory.owner.gameObj.transform);
+        }
 
         renderer = obj.GetComponent<SpriteRenderer>();
         inventory.inventoryObject = obj;
 
         obj.name = inventory.item.type + " " + inventory.stackSize;
-        obj.transform.SetParent(inventory.owner.gameObj.transform, true);
 
         renderer.sprite = itemSprites.GetSprite(inventory.item.type.ToString());
 
-        InventoryOwnerType type = inventory.owner.GetOwnerType();
         renderer.sortingLayerName = "Foreground";
 
         switch (type)

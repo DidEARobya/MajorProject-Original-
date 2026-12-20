@@ -8,10 +8,10 @@ using UnityEngine.U2D;
 
 public class InstalledSpriteController : MonoBehaviour
 {       
-    SpriteAtlas objSprites;
+    SpriteAtlasCache objSprites;
     public void AssignAtlas()
     {
-        objSprites = GameManager.instance.objectAtlas;
+        objSprites = new SpriteAtlasCache(GameManager.instance.objectAtlas);
     }
     public void Init()
     {

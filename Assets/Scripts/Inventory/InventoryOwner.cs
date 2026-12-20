@@ -13,14 +13,11 @@ public abstract class InventoryOwner
     public Tile ownerTile;
     public CharacterController ownerCharacter;
 
+    // Tiles have no GameObject, as they are drawn by a Tilemap
     public GameObject gameObj
     {
         get
         {
-            if (ownerType == InventoryOwnerType.TILE)
-            {
-                return ownerTile.tileObj;
-            }
             if (ownerType == InventoryOwnerType.CHARACTER)
             {
                 return ownerCharacter.characterObj;
