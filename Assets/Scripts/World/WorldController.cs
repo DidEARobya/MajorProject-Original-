@@ -7,22 +7,36 @@ using UnityEngine.UIElements;
 
 public class WorldController : MonoBehaviour
 {
+    [System.NonSerialized]
     public WorldGrid worldGrid;
     public MouseController mouseController;
 
-    public new Camera camera;
-    public Cinemachine.CinemachineVirtualCamera vCamera;
+    public Camera camera;
+    public Unity.Cinemachine.CinemachineCamera vCamera;
 
     public GameObject cameraBounds;
 
     private void Awake()
     {
         camera = Camera.main;
+
+        if (vCamera == null)
+        {
+            vCamera = FindAnyObjectByType<Unity.Cinemachine.CinemachineCamera>();
+        }
     }
     public void Init(TileSpriteController tileSpriteController)
     {
         worldGrid = new WorldGrid();
-        camera.transform.position = new Vector3(worldGrid.mapSize / 2, worldGrid.mapSize / 2, -10);
+        // Cinemachine drives the main camera, so centre the virtual camera instead
+        if (vCamera == null)
+        {
+            Debug.LogError("WorldController: no CinemachineCamera found to centre on the map.");
+        }
+        else
+        {
+            vCamera.transform.position = new Vector3(worldGrid.mapSize / 2, worldGrid.mapSize / 2, -10);
+        }
 
         cameraBounds.transform.position = new Vector3(worldGrid.mapSize / 2, (worldGrid.mapSize / 2) - 0.5f, 0);
         cameraBounds.transform.localScale = new Vector3(worldGrid.mapSize, worldGrid.mapSize + 1, 1);

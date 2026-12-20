@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using Cinemachine;
+
 using TMPro;
 using System.Linq.Expressions;
 using Unity.VisualScripting;
@@ -28,11 +28,12 @@ public enum BuildMode
 }
 public class MouseController : MonoBehaviour
 {
-    public new Camera camera;
-    public CinemachineVirtualCamera vCamera;
-    CinemachineConfiner2D confiner;
+    public Camera camera;
+    public Unity.Cinemachine.CinemachineCamera vCamera;
+    Unity.Cinemachine.CinemachineConfiner2D confiner;
 
     WorldController worldController;
+    [System.NonSerialized]
     public WorldGrid grid;
     BuildModeController buildModeController;
 
@@ -88,8 +89,6 @@ public class MouseController : MonoBehaviour
     void Start()
     {
         camera = Camera.main;
-        vCamera = camera.GetComponentInChildren<CinemachineVirtualCamera>();
-        confiner = vCamera.GetComponent<CinemachineConfiner2D>();
 
         worldController = GameManager.GetWorldController();
         grid = worldController.worldGrid;
@@ -98,6 +97,19 @@ public class MouseController : MonoBehaviour
         SetToSelect();
 
         buildRotation = Direction.N;
+
+        if (vCamera == null)
+        {
+            vCamera = FindAnyObjectByType<Unity.Cinemachine.CinemachineCamera>();
+        }
+
+        if (vCamera == null)
+        {
+            Debug.LogError("MouseController: no CinemachineCamera found in the scene.");
+            return;
+        }
+
+        confiner = vCamera.GetComponent<Unity.Cinemachine.CinemachineConfiner2D>();
     }
 
     public void Init(WorldGrid _grid)
@@ -307,7 +319,7 @@ public class MouseController : MonoBehaviour
         if (Input.GetMouseButton(2))
         {
             Vector3 difference = lastMousePos - currentMousePos;
-            camera.transform.Translate(difference);
+            vCamera.transform.Translate(difference);
         }
 
         _RegionDebugView.Update(tileUnderMouse);
@@ -319,10 +331,10 @@ public class MouseController : MonoBehaviour
 
         if (val != 0)
         {
-            vCamera.m_Lens.OrthographicSize -= vCamera.m_Lens.OrthographicSize * val;
-            vCamera.m_Lens.OrthographicSize = Mathf.Clamp(vCamera.m_Lens.OrthographicSize, 4, 15);
+            vCamera.Lens.OrthographicSize -= vCamera.Lens.OrthographicSize * val;
+            vCamera.Lens.OrthographicSize = Mathf.Clamp(vCamera.Lens.OrthographicSize, 4, 15);
 
-            confiner.InvalidateCache();
+            confiner.InvalidateBoundingShapeCache();
         }
     }
     private void MouseInputs()

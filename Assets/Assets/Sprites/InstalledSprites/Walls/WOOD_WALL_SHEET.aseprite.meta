@@ -8,6 +8,7 @@ ScriptedImporter:
   assetBundleName: 
   assetBundleVariant: 
   script: {fileID: 11500000, guid: 62a9f0aa5b59740cfbadc7e5f9823bb0, type: 3}
+  importerVersion: 3
   textureImporterSettings:
     alphaSource: 1
     mipMapMode: 0
@@ -42,7 +43,9 @@ ScriptedImporter:
     cubemapConvolution: 0
     seamlessCubemap: 0
     alphaIsTransparency: 1
+    spriteTessellationMethod: 0
     spriteTessellationDetail: -1
+    spriteGeometrySubdivision: 0
     textureType: 8
     textureShape: 1
     singleChannelComponent: 0
@@ -83,6 +86,8 @@ ScriptedImporter:
     generateAnimationClips: 1
     addSortingGroup: 1
     addShadowCasters: 0
+    generateIndividualEvents: 1
+    generateSpriteAtlas: 1
   asepriteImporterSettings:
     fileImportMode: 0
     importHiddenLayers: 0
@@ -96,15 +101,16 @@ ScriptedImporter:
     generateAnimationClips: 1
     addSortingGroup: 1
     addShadowCasters: 0
-  importFileNodeState: 1
+    generateIndividualEvents: 1
+    generateSpriteAtlas: 1
   platformSettingsDirtyTick: 638778152977337216
-  textureAssetName: 
   singleSpriteImportData:
   - name: 
     originalName: 
     pivot: {x: 0, y: 0}
     alignment: 0
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 0
@@ -126,6 +132,7 @@ ScriptedImporter:
     pivot: {x: 0.8333333, y: -0.33333334}
     alignment: 9
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 4
@@ -147,6 +154,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 6
@@ -167,6 +175,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 72
@@ -187,6 +196,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 138
@@ -207,6 +217,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 6
@@ -227,6 +238,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 6
@@ -247,6 +259,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 138
@@ -267,6 +280,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 214
@@ -287,6 +301,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 286
@@ -307,6 +322,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 280
@@ -327,6 +343,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 214
@@ -347,6 +364,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 214
@@ -367,6 +385,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 352
@@ -387,6 +406,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 492
@@ -407,6 +427,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 492
@@ -427,6 +448,7 @@ ScriptedImporter:
     pivot: {x: 0, y: 0}
     alignment: 6
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 71
@@ -447,6 +469,7 @@ ScriptedImporter:
     pivot: {x: 0.5, y: 0.5}
     alignment: 0
     border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
     rect:
       serializedVersion: 2
       x: 426
@@ -462,9 +485,15 @@ ScriptedImporter:
     edges: []
     tessellationDetail: 0
     uvTransform: {x: 0, y: 0}
+  tileSetImportData: []
   asepriteLayers:
   - layerIndex: 0
-    guid: -767024432
+    uuid:
+      value0: 3070538256
+      value1: 0
+      value2: 0
+      value3: 0
+    guid: -1224429040
     name: WOOD_WALL_SHEET
     layerFlags: 0
     layerType: 0
@@ -472,6 +501,7 @@ ScriptedImporter:
     cells:
     - name: WOOD_WALL_SHEET
       frameIndex: 0
+      additiveSortOrder: 0
       cellRect:
         x: 14
         y: 14
@@ -479,7 +509,10 @@ ScriptedImporter:
         height: 406
       spriteId: 36e3d61d6633da5478dcdb5fbb3d8120
     linkedCells: []
+    tileCells: []
+    tileSetIndex: 0
     parentIndex: -1
+  tileSets: []
   platformSettings:
   - name: DefaultTexturePlatform
     overridden: 0
@@ -507,5 +540,5 @@ ScriptedImporter:
     androidETC2FallbackOverride: 0
   generatePhysicsShape: 0
   secondarySpriteTextures: []
-  spritePackingTag: 
+  previousTextureSize: {x: 1024, y: 512}
   canvasSize: {x: 640, y: 640}

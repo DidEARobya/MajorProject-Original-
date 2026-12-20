@@ -1,4 +1,3 @@
-using Cinemachine;
 using System.Collections;
 using System.Collections.Generic;
 using Unity.Collections.LowLevel.Unsafe;
@@ -14,6 +13,7 @@ public class BuildModeController : MonoBehaviour
 {
     public static BuildModeController instance;
 
+    [System.NonSerialized]
     public WorldGrid grid;
 
     private void Awake()

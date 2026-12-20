@@ -21,6 +21,8 @@ public class RequirementTask : Task
 
     public override bool IsWaiting => _ItemRequest != null;
 
+    public static event Action<Tile, bool> FloorPreviewChanged;
+
     public RequirementTask(Tile _tile, Action<Task> _taskCompleteCallback, TaskType type, Dictionary<ItemData, int> _requirements, bool _isFloor, float _taskTime = 1) : base(_tile, _taskCompleteCallback, type, _isFloor, _taskTime)
     {
         requirements = _requirements;
@@ -29,20 +31,18 @@ public class RequirementTask : Task
 
         if(isFloor == true)
         {
-            AddTaskCompleteCallback((t) => { if (tile.taskDisplayObject != null) { GameObject.Destroy(tile.taskDisplayObject); }; });
-
-            if (tile.taskDisplayObject == null)
-            {
-                tile.taskDisplayObject = new GameObject();
-                tile.taskDisplayObject.transform.SetParent(tile.tileObj.transform, true);
-                tile.taskDisplayObject.name = "TASK";
-                tile.taskDisplayObject.transform.position = tile.tileObj.transform.position;
-
-                SpriteRenderer taskRenderer = tile.taskDisplayObject.AddComponent<SpriteRenderer>();
-                taskRenderer.sprite = GameManager.GetTileSpriteController().GetFloorSprite(FloorType.TASK_FLOOR);
-                taskRenderer.sortingLayerName = "Foreground";
-            }
+            AddTaskCompleteCallback((t) => { RaiseFloorPreviewChanged(tile, false); });
+            RaiseFloorPreviewChanged(tile, true);
         }
+    }
+    static void RaiseFloorPreviewChanged(Tile tile, bool isShown)
+    {
+        if (FloorPreviewChanged == null)
+        {
+            return;
+        }
+
+        FloorPreviewChanged(tile, isShown);
     }
     public override void InitTask(CharacterController character)
     {
@@ -176,10 +176,7 @@ public class RequirementTask : Task
 
             if (isFloor == true)
             {
-                if (tile.taskDisplayObject != null)
-                {
-                    GameObject.Destroy(tile.taskDisplayObject);
-                }
+                RaiseFloorPreviewChanged(tile, false);
             }
             else if (tile.installedObject != null)
             {

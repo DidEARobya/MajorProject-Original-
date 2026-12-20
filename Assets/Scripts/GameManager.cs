@@ -33,6 +33,7 @@ public class GameManager : MonoBehaviour
     public int noiseDensity;
     public int seed;
 
+    [System.NonSerialized]
     public System.Random random;
 
     [SerializeField]
