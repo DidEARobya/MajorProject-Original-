@@ -12,7 +12,6 @@ public class Inventory
     public int stackSize;
     public int queriedAmount = 0;
 
-    public bool isQueried = false;
     public bool isStored = false;
 
     public int toBeStored = 0;
@@ -98,8 +97,6 @@ public class Inventory
     }
     public void StoreItem(Inventory inventory, int amount)
     {
-        toBeStored -= amount;
-
         if (item != null && inventory.item != item)
         {
             return;
@@ -149,8 +146,6 @@ public class Inventory
     }
     public int StoreItem(ItemData _item, int amount)
     {
-        toBeStored -= amount;
-
         int toStore = CanBeStored(_item, amount);
 
         if (toStore == 0)
@@ -186,11 +181,18 @@ public class Inventory
             return 0;
         }
 
-        if (stackSize + toBeStored + amount >= _item.maxStackSize)
+        int space = Mathf.Max(0, _item.maxStackSize - (stackSize + toBeStored));
+
+        return Mathf.Min(amount, space);
+    }
+    // Amount not already reserved by a haul
+    public int GetAvailableAmount()
+    {
+        if (item == null)
         {
-            return _item.maxStackSize - (stackSize + toBeStored);
+            return 0;
         }
 
-        return amount;
+        return Mathf.Max(0, stackSize - queriedAmount);
     }
 }

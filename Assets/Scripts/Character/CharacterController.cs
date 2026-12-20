@@ -36,6 +36,9 @@ public class CharacterController : InventoryOwner
 
     public HashSet<Task> ignoredTasks = new HashSet<Task>(); 
 
+    private const float _IgnoredTaskRetryTime = 5f;
+    private float _IgnoredTaskTimer = 0f;
+
     Action<CharacterController> characterUpdateCallback;
     
     public List<TaskType> priorityList = new List<TaskType>();
@@ -44,8 +47,15 @@ public class CharacterController : InventoryOwner
 
     GOAP_Agent goapAgent;
 
-    public bool requestedTask;
-    public bool requestedPath;
+    public TaskRequest TaskRequest;
+    public PathRequest PathRequest { get; private set; }
+
+    private PathRequest _LastPathRequest;
+
+    public bool CanTakeTasks => goapAgent.CanTakeTasks;
+
+    public bool requestedTask => TaskRequest != null;
+    public bool requestedPath => PathRequest != null;
 
     public CharacterController(Tile tile) : base (InventoryOwnerType.CHARACTER)
     {
@@ -70,6 +80,7 @@ public class CharacterController : InventoryOwner
     }
     public void Update(float deltaTime)
     {
+        UpdateIgnoredTasks(deltaTime);
         goapAgent.Update(deltaTime);
 
         if (requestedPath == true)
@@ -82,6 +93,59 @@ public class CharacterController : InventoryOwner
             goapAgent.stamina -= 0.25f * deltaTime;
             TraversePath(deltaTime);
         }
+    }
+    // Retries failed tasks, even if nothing in the world has changed
+    private void UpdateIgnoredTasks(float deltaTime)
+    {
+        _IgnoredTaskTimer += deltaTime;
+
+        if (_IgnoredTaskTimer < _IgnoredTaskRetryTime)
+        {
+            return;
+        }
+
+        _IgnoredTaskTimer = 0f;
+        ignoredTasks.Clear();
+    }
+    public void AssignTask(Task task)
+    {
+        task.worker = this;
+        taskList.Add(task);
+    }
+    public void ReleaseTasks()
+    {
+        // Copied, as cancelling removes tasks from the list. Jobs also cancel their active haul
+        foreach (Task task in new List<Task>(taskList))
+        {
+            task.CancelTask(true);
+        }
+
+        if (activeTask != null)
+        {
+            activeTask.CancelTask(true);
+        }
+    }
+    public void StartPathRequest(PathRequest request)
+    {
+        PathRequest = request;
+        _LastPathRequest = request;
+    }
+    public void CompletePathRequest(Path_AStar path)
+    {
+        PathRequest = null;
+        pathFinder = path;
+        SetDestination(path.destination);
+    }
+    public void CancelPath()
+    {
+        PathRequest = null;
+        pathFinder = null;
+    }
+    // Uses the original target, as destinationTile may only be next to it
+    private void RequestNewPath()
+    {
+        pathFinder = null;
+        PathRequestHandler.RequestPath(this, _LastPathRequest.Destination, _LastPathRequest.AcceptNeighbours);
     }
     public void SetActiveTask(Task task, bool requeue)
     {
@@ -113,26 +177,29 @@ public class CharacterController : InventoryOwner
             return;
         }
 
-        if (nextTile == null || nextTile == currentTile)
+        if (nextTile == currentTile)
         {
-            nextTile = pathFinder.DequeueNextTile();
+            Tile dequeuedTile = pathFinder.DequeueNextTile();
 
-            if (nextTile == null)
+            if (dequeuedTile == null)
             {
+                pathFinder = null;
+
                 if(currentTile != destinationTile)
                 {
-                    PathRequestHandler.RequestPath(this, destinationTile, true);
+                    RequestNewPath();
                 }
 
                 return;
             }
+
+            nextTile = dequeuedTile;
         }
 
         if (nextTile.IsAccessible() == Accessibility.IMPASSABLE)
         {
             nextTile = currentTile;
-            pathFinder = null;
-            PathRequestHandler.RequestPath(this, destinationTile, true);
+            RequestNewPath();
             return;
         }
 
@@ -195,13 +262,41 @@ public class CharacterController : InventoryOwner
 
     public void CancelTask(Task task)
     {
-        activeTask = null;
-        pathFinder = null;
-        
-        if(taskList.Contains(task))
+        taskList.Remove(task);
+        task.RemoveTaskCompleteCallback(EndTask);
+
+        if (activeTask == null)
         {
-            taskList.Remove(task);
+            return;
         }
+
+        if (activeTask == task)
+        {
+            activeTask = null;
+            CancelPath();
+            return;
+        }
+
+        // The active task may be a haul for the cancelled job
+        if (activeTask.ParentTask == task)
+        {
+            Task childTask = activeTask;
+
+            activeTask = null;
+            CancelPath();
+            childTask.CancelTask(false);
+        }
+    }
+    // Requeues the active job and ignores it for now. Hauls fail the job they belong to
+    public void FailActiveTask()
+    {
+        if (activeTask == null)
+        {
+            return;
+        }
+
+        Task failedTask = activeTask.ParentTask != null ? activeTask.ParentTask : activeTask;
+        failedTask.CancelTask(true, true);
     }
     public void EndTask(Task task)
     {

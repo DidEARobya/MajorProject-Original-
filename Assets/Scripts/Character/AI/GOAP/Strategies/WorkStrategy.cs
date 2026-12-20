@@ -36,39 +36,24 @@ public class WorkStrategy : IActionStrategy
             character.SetActiveTask(character.taskList[0], false);
         }
 
+        if (character.activeTask != null && character.activeTask.IsWaiting == true)
+        {
+            return;
+        }
+
         if (DoWork(deltaTime) == true)
         {
             return;
         }
 
-        if (character.requestedPath == false && character.pathFinder == null && character.activeTask != null)
+        if (character.requestedPath == false && character.pathFinder == null)
         {
-            if (character.activeTask.taskType == TaskType.HAULING)
-            {
-                character.activeTask.CancelTask(false);
-            }
-            else
-            {
-                character.activeTask.CancelTask(true, true);
-            }
+            character.FailActiveTask();
         }
     }
     public void Stop()
     {
-        if (character.activeTask != null)
-        {
-            character.activeTask.CancelTask(true);
-        }
-
-        if (character.taskList.Count > 0)
-        {
-            foreach (Task task in character.taskList)
-            {
-                task.CancelTask(true);
-            }
-
-            character.taskList.Clear();
-        }
+        character.ReleaseTasks();
 
         Complete = false;
     }
@@ -81,7 +66,8 @@ public class WorkStrategy : IActionStrategy
             return false;
         }
 
-        if (character.destinationTile == character.currentTile)
+        // While a path is pending, the destination still belongs to the previous one
+        if (character.requestedPath == false && character.destinationTile == character.currentTile)
         {
             agent.stamina -= 2 * deltaTime;
             character.activeTask.DoWork(deltaTime);

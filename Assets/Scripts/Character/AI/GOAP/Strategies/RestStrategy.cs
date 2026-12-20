@@ -18,7 +18,10 @@ public class RestStrategy : IActionStrategy
 
     public void Start()
     {
+        agent.IsResting = true;
 
+        // Lets other characters take the tasks
+        agent.character.ReleaseTasks();
     }
 
     public void Update(float deltaTime)
@@ -42,5 +45,6 @@ public class RestStrategy : IActionStrategy
     public void Stop()
     {
         Complete = false;
+        agent.IsResting = false;
     }
 }

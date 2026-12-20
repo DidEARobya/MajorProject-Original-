@@ -1,111 +1,81 @@
-using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.Threading;
 using UnityEngine;
+
+public class PathRequest
+{
+    public readonly CharacterController Character;
+    public readonly Tile Start;
+    public readonly Tile Destination;
+    public readonly bool AcceptNeighbours;
+
+    public PathRequest(CharacterController character, Tile destination, bool acceptNeighbours)
+    {
+        Character = character;
+        Start = character.nextTile;
+        Destination = destination;
+        AcceptNeighbours = acceptNeighbours;
+    }
+}
+
+public class PathSnapshot
+{
+    public Path_TileGraph Tiles;
+    public RegionGraph Regions;
+}
 
 public class PathRequestHandler
 {
-    static Queue<PathRequest> requests = new Queue<PathRequest>();
-
-    static object requestCompleteLock = new object();
-
-    static bool isHandlingRequest = false;
+    private static readonly ThreadedRequestQueue<PathRequest, PathSnapshot, Path_AStar> _Requests =
+        new ThreadedRequestQueue<PathRequest, PathSnapshot, Path_AStar>(CaptureSnapshot, FindPath, ApplyResult);
 
     public static void RequestPath(CharacterController character, Tile destination, bool acceptNeighbours)
     {
-        PathRequest request = new PathRequest(character, destination, acceptNeighbours);  
-        
-        if (requests.Contains(request))
+        PathRequest request = new PathRequest(character, destination, acceptNeighbours);
+
+        character.StartPathRequest(request);
+        _Requests.Enqueue(request);
+    }
+    public static void Update()
+    {
+        _Requests.Update();
+    }
+    private static PathSnapshot CaptureSnapshot()
+    {
+        return new PathSnapshot { Tiles = GameManager.GetWorldGrid().GetPathGraph(), Regions = GameManager.GetRegionManager().GetGraph() };
+    }
+    private static Path_AStar FindPath(PathRequest request, PathSnapshot snapshot)
+    {
+        Path_AStar path = new Path_AStar();
+
+        if (path.IsRegionPathable(snapshot.Regions, request.Start, request.Destination) == false)
+        {
+            return null;
+        }
+
+        if (path.TilePathfind(snapshot.Tiles, request.Start, request.Destination, request.AcceptNeighbours) == false)
+        {
+            return null;
+        }
+
+        return path;
+    }
+    private static void ApplyResult(PathRequest request, Path_AStar path)
+    {
+        CharacterController character = request.Character;
+
+        // Replaced or cancelled during the search
+        if (character.PathRequest != request)
         {
             return;
         }
 
-        request.character.requestedPath = true;
-        requests.Enqueue(request);
-        return;
-    }
-    public static void Update()
-    {
-        if (requests.Count > 0 && isHandlingRequest == false)
+        if (path == null)
         {
-            ThreadPool.QueueUserWorkItem(delegate { ThreadedCompleteRequest(); });
-        }
-    }
-    static void ThreadedCompleteRequest()
-    {
-        lock (requestCompleteLock)
-        {
-            if (requests.Count == 0)
-            {
-                return;
-            }
-
-            isHandlingRequest = true;
-
-            PathRequest request = requests.Dequeue();
-
-            if (request.character == null || request.destination == null)
-            {
-                isHandlingRequest = false;
-                return;
-            } 
-
-            CharacterController character = request.character;
-
-            Path_AStar path = new Path_AStar();
-
-            if(path.IsRegionPathable(character.currentTile.region, request.destination.region, request.destination, true) == false)
-            {
-                NoValidPath(character);
-                path = null;
-                return;
-            }
-
-            if (path.TilePathfind(character.currentTile, request.destination, true, request.acceptNeighbours) == false)
-            {
-                NoValidPath(character);
-                path = null;
-                return;
-            }
-
-            character.SetDestination(path.destination);
-            character.pathFinder = path;
-            character.requestedPath = false;
-
-            isHandlingRequest = false;
-        }
-    }
-    static void NoValidPath(CharacterController character)
-    {
-        Debug.Log("No Path");
-        isHandlingRequest = false;
-
-        if (character.activeTask != null)
-        {
-            if (character.activeTask.taskType == TaskType.HAULING)
-            {
-                character.activeTask.CancelTask(false);
-            }
-            else
-            {
-                character.activeTask.CancelTask(true);
-            }
+            Debug.Log("No Path");
+            character.CancelPath();
+            character.FailActiveTask();
+            return;
         }
 
-        character.pathFinder = null;
-        character.requestedPath = false;
-    }
-}
-public struct PathRequest
-{
-    public CharacterController character;
-    public Tile destination;
-    public bool acceptNeighbours;
-    public PathRequest(CharacterController _character, Tile _tile, bool _acceptNeighbours)
-    {
-        character = _character;
-        destination = _tile;
-        acceptNeighbours = _acceptNeighbours;
+        character.CompletePathRequest(path);
     }
 }

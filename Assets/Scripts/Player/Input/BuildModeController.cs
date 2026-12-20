@@ -28,6 +28,16 @@ public class BuildModeController : MonoBehaviour
     {
         grid = GameManager.GetWorldGrid();
     }
+    // Tiles hold one task. Player orders replace automatic tending, but not other orders
+    private bool TryFreeTile(Tile tile)
+    {
+        if (tile.task is TendTask)
+        {
+            tile.task.CancelTask(false);
+        }
+
+        return tile.task == null;
+    }
     public void Build(HashSet<Tile> tiles, BuildMode mode, Direction rotation, string toBuild = "")
     {
         foreach (Tile tile in tiles)
@@ -39,6 +49,11 @@ public class BuildModeController : MonoBehaviour
                 if(GameManager.instance.devMode == true)
                 {
                     ObjectManager.InstallBuilding(toBuild, tile, true, rotation);
+                    continue;
+                }
+
+                if (TryFreeTile(tile) == false)
+                {
                     continue;
                 }
 
@@ -69,7 +84,15 @@ public class BuildModeController : MonoBehaviour
                     continue;
                 }
 
-                task = new DestroyTask(tile, (t) => { tile.UninstallObject(); }, TaskType.CONSTRUCTION, false, tile.installedObject.durability);
+                // Multi-tile buildings only need one task
+                Tile baseTile = tile.installedObject.baseTile;
+
+                if (TryFreeTile(baseTile) == false)
+                {
+                    continue;
+                }
+
+                task = new DestroyTask(baseTile, (t) => { baseTile.UninstallObject(); }, TaskType.CONSTRUCTION, false, baseTile.installedObject.durability);
                 GameManager.GetTaskManager().AddTask(task, task.taskType);
             }
         }
@@ -85,6 +108,11 @@ public class BuildModeController : MonoBehaviour
                 if (GameManager.instance.devMode == true)
                 {
                     tile.UninstallObject();
+                    continue;
+                }
+
+                if (TryFreeTile(tile) == false)
+                {
                     continue;
                 }
 
@@ -107,6 +135,11 @@ public class BuildModeController : MonoBehaviour
                     continue;
                 }
 
+                if (TryFreeTile(tile) == false)
+                {
+                    continue;
+                }
+
                 task = new DestroyTask(tile, (t) => { tile.UninstallObject(); }, TaskType.AGRICULTURE, false, tile.installedObject.durability);
                 GameManager.GetTaskManager().AddTask(task, task.taskType);
             }
@@ -123,6 +156,11 @@ public class BuildModeController : MonoBehaviour
                 if (GameManager.instance.devMode == true)
                 {
                     tile.SetFloorType(floorType);
+                    continue;
+                }
+
+                if (TryFreeTile(tile) == false)
+                {
                     continue;
                 }
 
@@ -146,6 +184,11 @@ public class BuildModeController : MonoBehaviour
                 continue;
             }
 
+            if (TryFreeTile(tile) == false)
+            {
+                continue;
+            }
+
             Task task;
 
             task = new DestroyTask(tile, (t) => { tile.SetFloorType(FloorType.NONE); }, TaskType.CONSTRUCTION, true, 50);
@@ -156,9 +199,17 @@ public class BuildModeController : MonoBehaviour
     {
         foreach(Tile tile in tiles)
         {
-            if (tile.task != null)
+            Task task = tile.task;
+
+            if (task == null && tile.installedObject != null)
             {
-                tile.task.CancelTask(false);
+                // Multi-tile buildings keep their task on the base tile
+                task = tile.installedObject.baseTile.task;
+            }
+
+            if (task != null)
+            {
+                task.CancelTask(false);
             }
         }
     }

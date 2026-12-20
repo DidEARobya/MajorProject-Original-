@@ -53,9 +53,11 @@ public class DestroyTask : Task
             if(spriteRenderer == null)
             {
                 Debug.Log("Invalid Sprite Renderer");
-                return;
             }
-            spriteRenderer.color = colour;
+            else
+            {
+                spriteRenderer.color = colour;
+            }
         }
 
         base.CancelTask(isCancelled, toIgnore);

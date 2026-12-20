@@ -4,10 +4,8 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
-using TreeEditor;
 using Unity.VisualScripting;
 using Unity.VisualScripting.Antlr3.Runtime.Tree;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.TextCore.Text;
 using UnityEngine.Tilemaps;
@@ -19,7 +17,9 @@ public class RequirementTask : Task
 
     bool isInitialised = false;
 
-    public static event Action<Tile, bool> FloorPreviewChanged;
+    private ItemRequest _ItemRequest;
+
+    public override bool IsWaiting => _ItemRequest != null;
 
     public RequirementTask(Tile _tile, Action<Task> _taskCompleteCallback, TaskType type, Dictionary<ItemData, int> _requirements, bool _isFloor, float _taskTime = 1) : base(_tile, _taskCompleteCallback, type, _isFloor, _taskTime)
     {
@@ -29,18 +29,20 @@ public class RequirementTask : Task
 
         if(isFloor == true)
         {
-            AddTaskCompleteCallback((t) => { RaiseFloorPreviewChanged(tile, false); });
-            RaiseFloorPreviewChanged(tile, true);
-        }
-    }
-    static void RaiseFloorPreviewChanged(Tile tile, bool isShown)
-    {
-        if (FloorPreviewChanged == null)
-        {
-            return;
-        }
+            AddTaskCompleteCallback((t) => { if (tile.taskDisplayObject != null) { GameObject.Destroy(tile.taskDisplayObject); }; });
 
-        FloorPreviewChanged(tile, isShown);
+            if (tile.taskDisplayObject == null)
+            {
+                tile.taskDisplayObject = new GameObject();
+                tile.taskDisplayObject.transform.SetParent(tile.tileObj.transform, true);
+                tile.taskDisplayObject.name = "TASK";
+                tile.taskDisplayObject.transform.position = tile.tileObj.transform.position;
+
+                SpriteRenderer taskRenderer = tile.taskDisplayObject.AddComponent<SpriteRenderer>();
+                taskRenderer.sprite = GameManager.GetTileSpriteController().GetFloorSprite(FloorType.TASK_FLOOR);
+                taskRenderer.sortingLayerName = "Foreground";
+            }
+        }
     }
     public override void InitTask(CharacterController character)
     {
@@ -56,8 +58,9 @@ public class RequirementTask : Task
             return;
         }
 
-        CreateHaulTask();
+        // Set first, as a failed search cancels the task and resets this
         isInitialised = true;
+        CreateHaulTask();
     }
     public override void DoWork(float workTime)
     {
@@ -108,8 +111,6 @@ public class RequirementTask : Task
     }
     void CreateHaulTask()
     {
-        HaulTask task = null;
-
         foreach (ItemData item in requirements.Keys)
         {
             if (storedRequirements.ContainsKey(item) == false)
@@ -121,24 +122,39 @@ public class RequirementTask : Task
             {
                 int remaining = Mathf.Abs(storedRequirements[item] - requirements[item]);
 
-                task = GameManager.GetTaskManager().CreateHaulToJobSiteTask(this, worker, item, tile, remaining);
-                break;
+                _ItemRequest = ItemRequestHandler.RequestItem(this, worker.currentTile, item, remaining);
+                return;
             }
         }
 
-        if (task == null)
+        PathRequestHandler.RequestPath(worker, tile, true);
+    }
+    public void OnItemSearchComplete(ItemRequest request, Tile itemTile)
+    {
+        // Replaced or cancelled during the search
+        if (_ItemRequest != request)
         {
-            if(CheckIfRequirementsFulfilled() == true)
-            {
-                PathRequestHandler.RequestPath(worker, tile, true);
-                return;
-            }
+            return;
+        }
 
+        _ItemRequest = null;
+
+        if (itemTile == null)
+        {
             CancelTask(true, true);
             return;
         }
 
-        worker.SetActiveTask(task, true);
+        HaulTask haulTask = GameManager.GetTaskManager().CreateHaulToJobSiteTask(this, worker, request.Item, itemTile, request.Amount);
+
+        if (haulTask == null)
+        {
+            // The items were taken during the search, so look again
+            CreateHaulTask();
+            return;
+        }
+
+        worker.SetActiveTask(haulTask, true);
     }
     bool CheckIfRequirementsFulfilled()
     {
@@ -147,6 +163,7 @@ public class RequirementTask : Task
     public override void CancelTask(bool isCancelled, bool toIgnore = false)
     {
         isInitialised = false;
+        _ItemRequest = null;
         tile.accessibility = Accessibility.ACCESSIBLE;
 
         if(isCancelled == false)
@@ -159,7 +176,10 @@ public class RequirementTask : Task
 
             if (isFloor == true)
             {
-                RaiseFloorPreviewChanged(tile, false);
+                if (tile.taskDisplayObject != null)
+                {
+                    GameObject.Destroy(tile.taskDisplayObject);
+                }
             }
             else if (tile.installedObject != null)
             {
